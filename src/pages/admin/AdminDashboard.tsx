@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { checkAdminSession } from "@/lib/adminSessions";
 import { SlidersHorizontal, BellRing } from "lucide-react";
 import { AdminApprovalGate } from "@/components/AdminApproval";
+import { PIPELINE, STATUS_BADGE, normalizeStatus, statusLabel } from "@/lib/applicationStatus";
+import { formatDistanceToNow } from "date-fns";
 
 const AdminDashboard = () => {
   const location = useLocation();
@@ -40,7 +42,9 @@ const AdminDashboard = () => {
 
   const { isAdmin, isSubadmin, subadminPerms } = useAuth();
   const { toast } = useToast();
-  const [stats, setStats] = useState({ jobs: 0, applications: 0, users: 0 });
+  const [stats, setStats] = useState({ jobs: 0, activeJobs: 0, applications: 0, users: 0, newUsers: 0, newApps: 0 });
+  const [pipeline, setPipeline] = useState<Record<string, number>>({});
+  const [recent, setRecent] = useState<{ id: string; status: string; created_at: string; jobs: { title: string; company: string } | null }[]>([]);
   const [annTitle, setAnnTitle] = useState("");
   const [annMessage, setAnnMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -85,16 +89,26 @@ const AdminDashboard = () => {
   }, []);
 
   const fetchStats = async () => {
-    const [jobsRes, appsRes, usersRes] = await Promise.all([
-      supabase.from("jobs").select("id", { count: "exact", head: true }),
-      supabase.from("applications").select("id", { count: "exact", head: true }),
-      supabase.from("profiles").select("id", { count: "exact", head: true }),
+    const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+    const head = { count: "exact" as const, head: true };
+    const [jobsRes, activeRes, appsRes, usersRes, newUsersRes, newAppsRes, statusRes, recentRes] = await Promise.all([
+      supabase.from("jobs").select("id", head),
+      supabase.from("jobs").select("id", head).eq("is_active", true),
+      supabase.from("applications").select("id", head),
+      supabase.from("profiles").select("id", head),
+      supabase.from("profiles").select("id", head).gte("created_at", weekAgo),
+      supabase.from("applications").select("id", head).gte("created_at", weekAgo),
+      supabase.from("applications").select("status").limit(5000),
+      supabase.from("applications").select("id, status, created_at, jobs(title, company)").order("created_at", { ascending: false }).limit(6),
     ]);
     setStats({
-      jobs: jobsRes.count || 0,
-      applications: appsRes.count || 0,
-      users: usersRes.count || 0,
+      jobs: jobsRes.count || 0, activeJobs: activeRes.count || 0, applications: appsRes.count || 0,
+      users: usersRes.count || 0, newUsers: newUsersRes.count || 0, newApps: newAppsRes.count || 0,
     });
+    const counts: Record<string, number> = {};
+    for (const r of (statusRes.data as any[]) || []) { const k = normalizeStatus(r.status); counts[k] = (counts[k] || 0) + 1; }
+    setPipeline(counts);
+    setRecent(((recentRes.data as any[]) || []));
   };
 
   const allNavItems = [
@@ -172,26 +186,54 @@ const AdminDashboard = () => {
             {isOverview ? (
               <div>
                 <header className="surface-ink relative mb-6 overflow-hidden p-6 md:p-8"><div className="grid-dots absolute inset-0 opacity-30" aria-hidden="true" /><div className="relative eyebrow mb-4"><LayoutDashboard className="h-3.5 w-3.5" /> Admin workspace</div><h1 className="relative font-display text-2xl md:text-4xl font-extrabold tracking-tight">Your command center</h1><p className="relative mt-3 max-w-lg text-sm leading-relaxed muted-on-ink">Jobs, candidates, mail, the website and the CodeXam exam portal — every admin tool in one place.</p><div className="relative mt-5 flex flex-wrap gap-2"><Link to="/exam-admin" className="btn-pill btn-pill-accent h-9 text-xs"><Code2 className="h-3.5 w-3.5" /> Open CodeXam admin</Link><Link to="/admin/post-job" className="btn-pill h-9 border border-ink-foreground/20 text-xs text-ink-foreground hover:bg-ink-foreground/10"><PlusCircle className="h-3.5 w-3.5" /> Post a job</Link></div><Link to="/admin/backup" className="relative mt-4 inline-flex items-center gap-2 rounded-full border border-ink-foreground/15 bg-ink-foreground/5 px-3 py-1.5 text-xs font-medium text-ink-foreground hover:border-accent"><DatabaseBackup className="h-3.5 w-3.5 text-accent" /> Last backup: {formatBackupDate(lastBackup)}</Link></header>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4 mb-6 md:mb-8">
-                  <Card className="rounded-2xl border-border/60 bg-card shadow-sm">
-                    <CardContent className="p-5 md:p-6 text-left">
-                      <Briefcase className="w-11 h-11 mb-4 rounded-2xl bg-primary/10 p-2.5 text-primary" />
-                      <p className="font-display text-2xl md:text-3xl font-bold">{stats.jobs}</p>
-                      <p className="text-sm text-muted-foreground">Total Jobs</p>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
+                  {[
+                    { icon: Briefcase, label: "Active jobs", value: stats.activeJobs, sub: `${stats.jobs} total`, to: "/admin/manage-jobs" },
+                    { icon: FileText, label: "Applications", value: stats.applications, sub: `+${stats.newApps} this week`, to: "/admin/applications" },
+                    { icon: Users, label: "Registered users", value: stats.users, sub: `+${stats.newUsers} this week`, to: "/admin/users" },
+                    { icon: TrendingUp, label: "In interview / selected", value: (pipeline.interview || 0) + (pipeline.selected || 0), sub: `${pipeline.shortlisted || 0} shortlisted`, to: "/admin/tracking" },
+                  ].map((c) => (
+                    <Link key={c.label} to={c.to} className="group card-interactive rounded-2xl border border-border/60 bg-card p-4 shadow-sm md:p-5">
+                      <c.icon className="mb-3 h-10 w-10 rounded-xl bg-primary/10 p-2.5 text-primary transition-transform group-hover:scale-110" />
+                      <p className="font-display text-2xl font-bold md:text-3xl">{c.value}</p>
+                      <p className="text-sm text-muted-foreground">{c.label}</p>
+                      <p className="mt-1 text-xs font-medium text-primary">{c.sub}</p>
+                    </Link>
+                  ))}
+                </div>
+
+                <div className="mb-6 grid gap-4 lg:grid-cols-5">
+                  <Card className="rounded-2xl border-border/60 shadow-sm lg:col-span-2">
+                    <CardContent className="p-4 md:p-5">
+                      <h3 className="mb-4 text-sm font-semibold md:text-base">Application pipeline</h3>
+                      {stats.applications === 0 ? <p className="text-sm text-muted-foreground">No applications yet.</p> : (
+                        <ul className="space-y-3">
+                          {[...PIPELINE, "rejected"].map((k) => {
+                            const n = pipeline[k] || 0;
+                            return (
+                              <li key={k}>
+                                <div className="mb-1 flex justify-between text-xs"><span className="font-medium">{statusLabel(k)}</span><span className="text-muted-foreground">{n}</span></div>
+                                <div className="h-2 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full transition-all duration-700", k === "rejected" ? "bg-destructive/70" : "bg-primary")} style={{ width: `${Math.round((n / Math.max(1, stats.applications)) * 100)}%` }} /></div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
                     </CardContent>
                   </Card>
-                  <Card className="rounded-2xl border-border/60 bg-card shadow-sm">
-                    <CardContent className="p-5 md:p-6 text-left">
-                      <FileText className="w-11 h-11 mb-4 rounded-2xl bg-primary/10 p-2.5 text-primary" />
-                      <p className="font-display text-2xl md:text-3xl font-bold">{stats.applications}</p>
-                      <p className="text-sm text-muted-foreground">Applications</p>
-                    </CardContent>
-                  </Card>
-                  <Card className="rounded-2xl border-border/60 bg-card shadow-sm">
-                    <CardContent className="p-5 md:p-6 text-left">
-                      <Users className="w-11 h-11 mb-4 rounded-2xl bg-primary/10 p-2.5 text-primary" />
-                      <p className="font-display text-2xl md:text-3xl font-bold">{stats.users}</p>
-                      <p className="text-sm text-muted-foreground">Registered Users</p>
+                  <Card className="rounded-2xl border-border/60 shadow-sm lg:col-span-3">
+                    <CardContent className="p-4 md:p-5">
+                      <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold md:text-base">Recent applications</h3><Link to="/admin/applications" className="link-grow text-xs font-medium text-primary">View all</Link></div>
+                      {recent.length === 0 ? <p className="text-sm text-muted-foreground">Nothing yet. New applications show up here.</p> : (
+                        <ul className="divide-y">
+                          {recent.map((r) => (
+                            <li key={r.id} className="flex items-center justify-between gap-3 py-2.5">
+                              <div className="min-w-0"><p className="truncate text-sm font-medium">{r.jobs?.title || "Job"}</p><p className="truncate text-xs text-muted-foreground">{r.jobs?.company || ""} · {formatDistanceToNow(new Date(r.created_at), { addSuffix: true })}</p></div>
+                              <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium", STATUS_BADGE[normalizeStatus(r.status)] || "bg-muted")}>{statusLabel(r.status)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </CardContent>
                   </Card>
                 </div>
@@ -220,7 +262,7 @@ const AdminDashboard = () => {
                 </Card>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
                   <Link to="/admin/find-jobs">
-                    <Card className="hover:shadow-md transition-shadow cursor-pointer">
+                    <Card className="card-interactive cursor-pointer rounded-2xl border-border/60">
                       <CardContent className="p-4 md:p-6 flex items-center gap-4">
                         <Globe className="w-8 md:w-10 h-8 md:h-10 text-primary shrink-0" />
                         <div>
@@ -231,7 +273,7 @@ const AdminDashboard = () => {
                     </Card>
                   </Link>
                   <Link to="/admin/backup">
-                    <Card className="hover:shadow-md transition-shadow cursor-pointer">
+                    <Card className="card-interactive cursor-pointer rounded-2xl border-border/60">
                       <CardContent className="p-4 md:p-6 flex items-center gap-4">
                         <DatabaseBackup className="w-8 md:w-10 h-8 md:h-10 text-primary shrink-0" />
                         <div>
@@ -242,7 +284,7 @@ const AdminDashboard = () => {
                     </Card>
                   </Link>
                   <Link to="/admin/post-job">
-                    <Card className="hover:shadow-md transition-shadow cursor-pointer">
+                    <Card className="card-interactive cursor-pointer rounded-2xl border-border/60">
                       <CardContent className="p-4 md:p-6 flex items-center gap-4">
                         <PlusCircle className="w-8 md:w-10 h-8 md:h-10 text-primary shrink-0" />
                         <div>
@@ -253,7 +295,7 @@ const AdminDashboard = () => {
                     </Card>
                   </Link>
                   <Link to="/admin/manage-jobs">
-                    <Card className="hover:shadow-md transition-shadow cursor-pointer">
+                    <Card className="card-interactive cursor-pointer rounded-2xl border-border/60">
                       <CardContent className="p-4 md:p-6 flex items-center gap-4">
                         <Settings className="w-8 md:w-10 h-8 md:h-10 text-secondary shrink-0" />
                         <div>
