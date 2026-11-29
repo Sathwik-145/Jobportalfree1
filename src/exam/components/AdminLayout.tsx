@@ -11,6 +11,7 @@ import {
 import { fetchKey } from '@/exam/lib/codexamSettings';
 import { toast } from 'sonner';
 import ThemeToggle from './ThemeToggle';
+import { useAdminPending } from '@/hooks/useAdminPending';
 
 /** One list drives the sidebar, the phone menu and the page title. */
 export const EXAM_ADMIN_NAV = [
@@ -65,6 +66,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     setInterval(ping, 2 * 60 * 1000);
   }, []);
   const [pendingCount, setPendingCount] = useState(0);
+  const { items: waiting } = useAdminPending();
+  const waitingBy = (path: string) => waiting.find(w => w.to === path)?.count || 0;
   useEffect(() => {
     const load = () => fetchKey<any[]>('slot_extension_requests', []).then(rows => setPendingCount(Array.isArray(rows) ? rows.filter(r => r.status === 'pending').length : 0));
     load(); const timer = setInterval(load, 15000);
@@ -155,14 +158,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                   <div className="space-y-0.5">
                     {g.items.map(item => {
                       const active = isActive(item.path);
-                      const badge = item.badge === 'extensions' && pendingCount > 0 ? pendingCount : 0;
+                      const badge = item.badge === 'extensions' ? (pendingCount > 0 ? pendingCount : 0) : waitingBy(item.path);
                       return (
                         <Link key={item.path} to={item.path} aria-current={active ? 'page' : undefined}
-                          title={item.label + (badge ? ` (${badge} pending extension requests)` : '')}
+                          title={item.label + (badge ? ` (${badge} waiting)` : '')}
                           className={`cx-rail-link ${collapsed ? 'md:justify-center md:px-0' : ''}`}>
                           <item.icon className="h-4 w-4 shrink-0" />
                           <span className={`flex-1 truncate ${collapsed ? 'md:hidden' : ''}`}>{item.label}</span>
-                          {badge > 0 && <span aria-label={`${badge} pending extension requests`} className="cx-rail-badge">{badge}</span>}
+                          {badge > 0 && <span aria-label={`${badge} waiting`} className="cx-rail-badge">{badge}</span>}
                         </Link>
                       );
                     })}

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/db-client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Bell, Briefcase, MessageCircle, FileText, UserPlus, Megaphone, Sparkles } from "lucide-react";
+import { Bell, Briefcase, MessageCircle, FileText, UserPlus, Megaphone, Sparkles, ShieldCheck, ChevronRight } from "lucide-react";
+import { useNavigate } from "@/lib/router-compat";
+import { useAdminPending } from "@/hooks/useAdminPending";
+import { totalPending } from "@/lib/pendingApprovals";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -27,6 +30,9 @@ const getNotifMeta = (title: string) => {
 
 const NotificationBell = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const { items: pending, refresh: refreshPending } = useAdminPending();
+  const pendingCount = totalPending(pending);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
 
@@ -69,6 +75,7 @@ const NotificationBell = () => {
   }, [user]);
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const badgeCount = unreadCount + pendingCount;
 
   const markAllRead = async () => {
     if (!user || unreadCount === 0) return;
@@ -82,6 +89,7 @@ const NotificationBell = () => {
 
   const handleOpen = (isOpen: boolean) => {
     setOpen(isOpen);
+    if (isOpen) refreshPending();
     if (isOpen && unreadCount > 0) markAllRead();
   };
 
@@ -92,9 +100,9 @@ const NotificationBell = () => {
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="relative rounded-full">
           <Bell className="w-5 h-5" />
-          {unreadCount > 0 && (
+          {badgeCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground animate-pulse">
-              {unreadCount > 9 ? "9+" : unreadCount}
+              {badgeCount > 9 ? "9+" : badgeCount}
             </span>
           )}
         </Button>
@@ -105,12 +113,28 @@ const NotificationBell = () => {
             <Bell className="w-4 h-4 text-primary" />
             <h4 className="font-semibold text-sm">Notifications</h4>
           </div>
-          {unreadCount > 0 && (
+          {badgeCount > 0 && (
             <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
-              {unreadCount} new
+              {badgeCount} {pendingCount > 0 ? "need attention" : "new"}
             </span>
           )}
         </div>
+        {pending.length > 0 && (
+          <div className="border-b bg-destructive/5">
+            <p className="flex items-center gap-1.5 px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-destructive"><ShieldCheck className="h-3.5 w-3.5" /> Needs your approval</p>
+            {pending.map((p) => (
+              <button key={p.key} type="button" onClick={() => { setOpen(false); navigate(p.to); }}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-destructive/10">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-destructive/10 text-sm font-bold text-destructive">{p.count}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-foreground line-clamp-2">{p.title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{p.detail}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        )}
         <ScrollArea className="h-80 overflow-auto">
           {notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
