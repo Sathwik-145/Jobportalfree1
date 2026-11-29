@@ -14,15 +14,28 @@ async function searchWithGemini(apiKey: string, count: number, query: string, lo
   const prompt = `Today is ${today}. Use Google Search to find ${count + 6} real, currently open job postings published in the last 14 days${query ? ` for: ${query}` : ' for freshers and early-career candidates (software, IT, data, support, internships)'}${location ? ` in ${location}` : ' in India or remote'}.
 Only include postings you actually found in search results, each with its direct posting or official careers-page URL. Never invent companies, roles or links.
 Reply with ONLY a JSON array. Each item: {"title","company","location","job_type" (Full-time/Part-time/Internship/Contract/Remote),"experience_level" (Fresher/Entry/Mid/Senior),"salary_range" (or ""),"skills_required" (array of strings),"description" (2-4 sentences from the posting),"source_url","deadline" (YYYY-MM-DD or null)}.`;
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }),
-    signal: AbortSignal.timeout(50000),
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Job search failed [${res.status}]: ${body.slice(0, 300)}`);
+  // Every model has its own quota on Google's side, so a limit on one just moves on to the next.
+  const models = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+  let res: Response | null = null;
+  let lastStatus = 0;
+  let lastBody = '';
+  for (const model of models) {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }),
+      signal: AbortSignal.timeout(50000),
+    });
+    if (res.ok) break;
+    lastStatus = res.status;
+    lastBody = await res.text();
+    if (![429, 404, 500, 503].includes(res.status)) break;
+  }
+  if (!res || !res.ok) {
+    if (lastStatus === 429) {
+      throw new Error('Google says this API key is out of quota for web-search jobs. Searching the web ("grounding") has a much smaller free limit than normal chat. Wait a few minutes, or turn on billing for the key at aistudio.google.com (Settings → Billing), then try again. Jobs you already added are not affected.');
+    }
+    throw new Error(`Job search failed [${lastStatus}]: ${lastBody.slice(0, 300)}`);
   }
   const data: any = await res.json();
   const text = (data?.candidates?.[0]?.content?.parts || []).map((p: any) => p?.text || '').join('');
