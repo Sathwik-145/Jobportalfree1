@@ -509,12 +509,12 @@ export default function StudentDashboard() {
         {/* Submission success overlay — stays until feedback submitted or user dismisses */}
         {(submitCountdown !== null || submittedExamId) && (
           <div className="fixed inset-0 bg-background/98 backdrop-blur-sm z-[60] flex items-start justify-center p-4 sm:p-8 overflow-y-auto">
-            <div className={`bg-card border rounded-[1.5rem] shadow-2xl my-4 sm:my-8 text-center w-full ${submittedExamId ? 'max-w-3xl p-6 sm:p-10' : 'max-w-md p-8'}`}>
-              <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-5">
-                <CheckCircle2 className="w-12 h-12 text-primary" />
+            <div className={`bg-card border rounded-[1.5rem] shadow-2xl my-4 sm:my-8 text-center w-full ${submittedExamId ? 'max-w-2xl p-5 sm:p-7' : 'max-w-sm p-6'}`}>
+              <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
+                <CheckCircle2 className="w-8 h-8 text-primary" />
               </div>
-              <h2 className="font-display font-bold text-3xl sm:text-4xl mb-2">Test Submitted Successfully!</h2>
-              <p className="text-base text-muted-foreground mb-4">
+              <h2 className="font-display font-bold text-xl sm:text-2xl mb-1">Test Submitted Successfully!</h2>
+              <p className="text-sm text-muted-foreground mb-3">
                 Your responses have been recorded and locked in.
               </p>
               {submittedExamId && student ? (
