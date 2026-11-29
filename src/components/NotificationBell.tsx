@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/db-client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Bell, Briefcase, MessageCircle, FileText, UserPlus, Megaphone, Sparkles, ShieldCheck, ChevronRight } from "lucide-react";
+import { Bell, X, Briefcase, MessageCircle, FileText, UserPlus, Megaphone, Sparkles, ShieldCheck } from "lucide-react";
 import { useNavigate } from "@/lib/router-compat";
 import { useAdminPending } from "@/hooks/useAdminPending";
-import { totalPending } from "@/lib/pendingApprovals";
+import { totalPending, visibleItems, type Dismissed } from "@/lib/pendingApprovals";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -31,7 +31,12 @@ const getNotifMeta = (title: string) => {
 const NotificationBell = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { items: pending, refresh: refreshPending } = useAdminPending();
+  const { items: allPending, refresh: refreshPending } = useAdminPending();
+  const [dismissed, setDismissed] = useState<Dismissed>(() => {
+    try { return JSON.parse(localStorage.getItem("bell-dismissed") || "{}"); } catch { return {}; }
+  });
+  const saveDismissed = (d: Dismissed) => { setDismissed(d); try { localStorage.setItem("bell-dismissed", JSON.stringify(d)); } catch { /* storage unavailable */ } };
+  const pending = visibleItems(allPending, dismissed);
   const pendingCount = totalPending(pending);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
@@ -87,6 +92,17 @@ const NotificationBell = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
   };
 
+  const removeOne = async (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    if (user) await supabase.from("notifications").delete().eq("id", id).eq("user_id", user.id);
+  };
+
+  const clearAll = async () => {
+    setNotifications([]);
+    saveDismissed({ ...dismissed, ...Object.fromEntries(allPending.map((p) => [p.key, p.count])) });
+    if (user) await supabase.from("notifications").delete().eq("user_id", user.id);
+  };
+
   const handleOpen = (isOpen: boolean) => {
     setOpen(isOpen);
     if (isOpen) refreshPending();
@@ -113,25 +129,33 @@ const NotificationBell = () => {
             <Bell className="w-4 h-4 text-primary" />
             <h4 className="font-semibold text-sm">Notifications</h4>
           </div>
-          {badgeCount > 0 && (
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
-              {badgeCount} {pendingCount > 0 ? "need attention" : "new"}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {badgeCount > 0 && (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">
+                {badgeCount} {pendingCount > 0 ? "need attention" : "new"}
+              </span>
+            )}
+            {(notifications.length > 0 || pending.length > 0) && (
+              <button type="button" onClick={clearAll} className="text-[11px] font-medium text-muted-foreground underline-offset-2 hover:text-destructive hover:underline">Clear all</button>
+            )}
+          </div>
         </div>
         {pending.length > 0 && (
           <div className="border-b bg-destructive/5">
             <p className="flex items-center gap-1.5 px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-destructive"><ShieldCheck className="h-3.5 w-3.5" /> Needs your approval</p>
             {pending.map((p) => (
-              <button key={p.key} type="button" onClick={() => { setOpen(false); navigate(p.to); }}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-destructive/10">
+              <div key={p.key} className="group relative">
+              <button type="button" onClick={() => { setOpen(false); navigate(p.to); }}
+                className="flex w-full items-center gap-3 py-2.5 pl-4 pr-10 text-left transition-colors hover:bg-destructive/10">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-destructive/10 text-sm font-bold text-destructive">{p.count}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-foreground line-clamp-2">{p.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">{p.detail}</span>
                 </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </button>
+              <button type="button" aria-label="Dismiss" title="Dismiss (comes back if more arrive)" onClick={() => saveDismissed({ ...dismissed, [p.key]: p.count })}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground hover:bg-background hover:text-destructive"><X className="h-3.5 w-3.5" /></button>
+              </div>
             ))}
           </div>
         )}
@@ -151,7 +175,7 @@ const NotificationBell = () => {
                 return (
                   <div
                     key={n.id}
-                    className={`flex gap-3 px-4 py-3 transition-colors hover:bg-muted/50 ${!n.is_read ? "bg-primary/5" : ""}`}
+                    className={`group relative flex gap-3 py-3 pl-4 pr-9 transition-colors hover:bg-muted/50 ${!n.is_read ? "bg-primary/5" : ""}`}
                   >
                     <div className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${bg}`}>
                       <Icon className={`w-4 h-4 ${color}`} />
@@ -166,6 +190,8 @@ const NotificationBell = () => {
                         {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
                       </p>
                     </div>
+                    <button type="button" aria-label="Remove notification" title="Remove" onClick={() => removeOne(n.id)}
+                      className="absolute right-2 top-2 rounded-full p-1.5 text-muted-foreground opacity-60 transition hover:bg-background hover:text-destructive hover:opacity-100 group-hover:opacity-100"><X className="h-3.5 w-3.5" /></button>
                   </div>
                 );
               })}
