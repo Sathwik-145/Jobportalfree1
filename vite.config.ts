@@ -51,6 +51,10 @@ export default defineConfig(({ command, mode }) => {
         ? [
             nitro({
               preset: "cloudflare-module",
+              // Built-in scheduler: Cloudflare wakes the Worker every minute to send due emails.
+              experimental: { tasks: true },
+              tasks: { "mail:run": { handler: `${process.cwd()}/tasks/mail-run.ts`, description: "Send scheduled emails that are due" } },
+              scheduledTasks: { "* * * * *": ["mail:run"] },
               cloudflare: {
                 // Node built-ins used by server code (node:crypto, node:process).
                 nodeCompat: true,
