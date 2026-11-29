@@ -2,7 +2,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MapPin, Clock, Briefcase, Bookmark, BookmarkCheck, ExternalLink } from "lucide-react";
+import { MapPin, Clock, Briefcase, Bookmark, BookmarkCheck, ExternalLink, Scale } from "lucide-react";
 import { Tables } from "@/integrations/supabase/types";
 import { formatDistanceToNow } from "date-fns";
 import { getJobSkills } from "@/lib/jobFallback";
@@ -15,9 +15,11 @@ interface JobCardProps {
   onToggleSave?: () => void;
   showActions?: boolean;
   match?: MatchResult | null;
+  compareSelected?: boolean;
+  onToggleCompare?: () => void;
 }
 
-const JobCard = ({ job, isSaved = false, onToggleSave, showActions = true, match = null }: JobCardProps) => {
+const JobCard = ({ job, isSaved = false, onToggleSave, showActions = true, match = null, compareSelected = false, onToggleCompare }: JobCardProps) => {
   const navigate = useNavigate();
   const isNew = Date.now() - +new Date(job.created_at) < 3 * 864e5;
   const daysLeft = job.deadline ? Math.ceil((+new Date(job.deadline) - Date.now()) / 864e5) : null;
@@ -99,6 +101,12 @@ const JobCard = ({ job, isSaved = false, onToggleSave, showActions = true, match
           {showActions && (
             <div className="flex flex-col items-center gap-1">
               {match && <MatchRing score={match.score} />}
+              {onToggleCompare && (
+                <Button type="button" variant={compareSelected ? "default" : "ghost"} size="icon" className="h-8 w-8" title={compareSelected ? "Remove from compare" : "Add to compare"} aria-pressed={compareSelected}
+                  onClick={(e) => { e.stopPropagation(); onToggleCompare(); }}>
+                  <Scale className="h-4 w-4" />
+                </Button>
+              )}
               {onToggleSave && (
                 <Button variant="ghost" size="icon" onClick={onToggleSave} className="h-9 w-9 rounded-xl bg-muted/60 hover:bg-primary/10 hover:text-primary">
                   {isSaved ? <BookmarkCheck className="w-4 h-4 text-primary" /> : <Bookmark className="w-4 h-4" />}

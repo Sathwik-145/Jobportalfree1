@@ -10,7 +10,9 @@ import Navbar from "@/components/Navbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMatchProfile } from "@/hooks/useMatchProfile";
 import { computeMatch } from "@/lib/jobMatch";
-import { Search, Briefcase, ChevronLeft, ChevronRight } from "lucide-react";
+import JobCompare, { MAX_COMPARE } from "@/components/JobCompare";
+import { addSearch, loadSearches, removeSearch, searchLabel, storeSearches, type SavedSearch } from "@/lib/savedSearches";
+import { Search, Briefcase, ChevronLeft, ChevronRight, Bookmark, X } from "lucide-react";
 
 const PAGE_SIZE = 12;
 
@@ -23,6 +25,13 @@ const Jobs = () => {
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "salary" | "title" | "match">("newest");
   const [page, setPage] = useState(1);
   const [savedJobs, setSavedJobs] = useState<string[]>([]);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [searches, setSearches] = useState<SavedSearch[]>([]);
+  useEffect(() => { setSearches(loadSearches()); }, []);
+  const toggleCompare = (id: string) => setCompareIds((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : ids.length >= MAX_COMPARE ? [...ids.slice(1), id] : [...ids, id]);
+  const saveSearch = () => { const next = addSearch(searches, { q: search, type: jobType, level: expLevel }); setSearches(next); storeSearches(next); };
+  const dropSearch = (id: string) => { const next = removeSearch(searches, id); setSearches(next); storeSearches(next); };
+  const applySearch = (x: SavedSearch) => { setSearch(x.q); setJobType(x.type); setExpLevel(x.level); };
   const { user } = useAuth();
   const matchProfile = useMatchProfile();
   const matches = useMemo(() => new Map(jobs.map((j) => [j.id, computeMatch(j, matchProfile)] as const)), [jobs, matchProfile]);
@@ -138,6 +147,24 @@ const Jobs = () => {
               ))}
             </div>
           </div>
+          <div className="rounded-2xl border bg-card p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Saved searches</p>
+              <Button variant="soft" size="sm" className="h-7 px-2 text-xs" onClick={saveSearch} disabled={activeFilters === 0}><Bookmark className="mr-1 h-3 w-3" /> Save</Button>
+            </div>
+            {searches.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Set a search or filters, then press Save to reuse it in one click.</p>
+            ) : (
+              <ul className="space-y-1">
+                {searches.map((x) => (
+                  <li key={x.id} className="group flex items-center gap-1">
+                    <button type="button" onClick={() => applySearch(x)} className="min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted">{x.name || searchLabel(x)}</button>
+                    <button type="button" aria-label="Delete saved search" onClick={() => dropSearch(x.id)} className="rounded p-1 text-muted-foreground opacity-60 hover:text-destructive hover:opacity-100"><X className="h-3.5 w-3.5" /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           {activeFilters > 0 && <Button variant="outline" className="w-full" onClick={() => { setSearch(""); setJobType("all"); setExpLevel("all"); }}>Clear filters ({activeFilters})</Button>}
         </aside>
         <main className="min-w-0">
@@ -163,7 +190,7 @@ const Jobs = () => {
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
               {pageItems.map((job) => (
-                <JobCard key={job.id} job={job} isSaved={savedJobs.includes(job.id)} onToggleSave={() => toggleSave(job.id)} match={matches.get(job.id) ?? null} />
+                <JobCard key={job.id} job={job} isSaved={savedJobs.includes(job.id)} onToggleSave={() => toggleSave(job.id)} match={matches.get(job.id) ?? null} compareSelected={compareIds.includes(job.id)} onToggleCompare={() => toggleCompare(job.id)} />
               ))}
             </div>
 
@@ -191,6 +218,8 @@ const Jobs = () => {
         )}
         </main>
       </div>
+      <JobCompare jobs={jobs.filter((j) => compareIds.includes(j.id))} matches={matches} onRemove={toggleCompare} onClear={() => setCompareIds([])} />
+      {compareIds.length > 0 && <div className="h-16" aria-hidden />}
     </div>
   );
 };
