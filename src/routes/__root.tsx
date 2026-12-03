@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AdminSignInGuard } from "@/components/AdminApproval";
 import BackToTop from "@/components/BackToTop";
 import {
   Outlet,
@@ -132,6 +133,7 @@ function RootComponent() {
               <Outlet />
             </Suspense>
             <BackToTop />
+            <AdminSignInGuard />
           </AppProviders>
         </Suspense>
       ) : (

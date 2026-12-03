@@ -53,8 +53,10 @@ export async function requestApproval(request: Request) {
   requireSession(identity);
   const { data: existing, error } = await identity.db.from('admin_login_approvals').select('status,expires_at').eq('session_id', identity.sessionId).maybeSingle();
   if (error) throw new Error('Admin approval setup must be installed first');
-  if (existing) return { status: approvalStatus(existing), expiresAt: existing.expires_at };
+  if (existing && approvalStatus(existing) !== 'expired') return { status: approvalStatus(existing), expiresAt: existing.expires_at };
   await linkServerAccess(identity.db);
+  // An expired request is replaced by a new one (and a new email).
+  if (existing) await (await privateDb()).from('admin_login_approvals').delete().eq('session_id', identity.sessionId);
   const db = await privateDb();
   const token = crypto.randomUUID() + crypto.randomUUID();
   const expiresAt = new Date(Date.now() + APPROVAL_LIFETIME_MS).toISOString();
@@ -127,4 +129,12 @@ export async function decideById(request: Request, id: string, decision: 'approv
   const { data, error } = await (await privateDb()).from('admin_login_approvals').update({ status: decision, decided_at: new Date().toISOString() }).eq('id', id).eq('status', 'pending').neq('session_id', identity.sessionId).gt('expires_at', new Date().toISOString()).select('id');
   if (error || !data?.length) throw new Error('This request expired or was already handled');
   return { ok: true };
+}
+
+/** Who and when, for the page opened from the email (read-only; never changes anything). */
+export async function describeApproval(token: string): Promise<{ email: string; createdAt: string; state: 'pending' | 'expired' | 'decided' } | null> {
+  if (!/^[0-9a-f-]{72}$/i.test(token)) return null;
+  const { data } = await (await privateDb()).from('admin_login_approvals').select('email,created_at,expires_at,status').eq('token_hash', await hashToken(token)).maybeSingle();
+  if (!data) return null;
+  return { email: data.email, createdAt: data.created_at, state: data.status !== 'pending' ? 'decided' : Date.parse(data.expires_at) <= Date.now() ? 'expired' : 'pending' };
 }
