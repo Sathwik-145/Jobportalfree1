@@ -26,6 +26,7 @@ export const EVERYTHING: { group: string; blurb: string; items: NavItem[] }[] = 
       { to: "/mock-interviews", label: "Mock interviews", desc: "Practice live rounds", icon: Mic, badge: "Soon" },
       { to: "/admin/concepts", label: "Important concepts", desc: "Quick revision notes", icon: Lightbulb },
       { to: "/certifications", label: "Certifications", desc: "Free courses that count", icon: Award },
+      { to: "/resume-builder", label: "Resume builder", desc: "Build a PDF in minutes", icon: FileText, badge: "New" },
       { to: "/resume-templates", label: "Resume templates", desc: "Ready to download", icon: FileText },
     ],
   },
