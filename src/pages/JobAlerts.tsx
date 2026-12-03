@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import PageHeader from "@/components/PageHeader";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Bell, Mail, Save, ShieldAlert } from "lucide-react";
@@ -98,12 +99,8 @@ const JobAlerts = () => {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
       <div className="container py-6 px-4 md:py-8 max-w-2xl">
-        <h1 className="font-display text-2xl md:text-3xl font-bold mb-2 flex items-center gap-2">
-          <Bell className="w-6 h-6 text-primary" /> Job Alerts
-        </h1>
-        <p className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
-          <Mail className="h-4 w-4" /> Matching jobs are emailed to <span className="font-semibold text-foreground">{user?.email}</span>
-        </p>
+        <PageHeader icon={Bell} eyebrow="Stay ahead" title="Job alerts"
+          description={<span className="inline-flex flex-wrap items-center gap-1.5"><Mail className="h-4 w-4" /> Matching jobs are emailed to <span className="font-semibold text-foreground">{user?.email}</span></span>} />
 
         {paused && (
           <div className="mb-4 flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm">

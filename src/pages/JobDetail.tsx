@@ -16,6 +16,7 @@ import SocialShare from "@/components/SocialShare";
 import { getJobSkills, getJobDescription } from "@/lib/jobFallback";
 import { formatDistanceToNow } from "date-fns";
 import MatchRing from "@/components/MatchRing";
+import SimilarJobs from "@/components/SimilarJobs";
 import { useMatchProfile } from "@/hooks/useMatchProfile";
 import { computeMatch, matchLabel } from "@/lib/jobMatch";
 import { CheckCircle2, CircleDashed } from "lucide-react";
@@ -266,6 +267,8 @@ const JobDetail = () => {
                 </>
               );
             })()}
+
+            <SimilarJobs job={job} />
 
             {job.scraped_content && (
               <div>

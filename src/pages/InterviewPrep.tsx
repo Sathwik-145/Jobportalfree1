@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import PageHeader from "@/components/PageHeader";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ImportantConcepts from "@/components/ImportantConcepts";
@@ -99,11 +100,7 @@ const InterviewPrep = () => {
     <div className="min-h-screen bg-background">
       <Navbar />
       <div className="container py-6 px-4 md:py-8 max-w-4xl">
-        <div className="text-center mb-8">
-          <GraduationCap className="w-12 h-12 mx-auto mb-3 text-primary" />
-          <h1 className="font-display text-2xl md:text-3xl font-bold mb-2">Interview Preparation</h1>
-          <p className="text-muted-foreground">Tips, questions, and resources to ace your next interview</p>
-        </div>
+        <PageHeader icon={GraduationCap} eyebrow="Get ready" title="Interview preparation" description="Tips, questions, and resources to ace your next interview." />
 
         {isAdmin && (
           <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">

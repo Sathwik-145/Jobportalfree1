@@ -3,6 +3,7 @@ import { supabase } from "@/lib/db-client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import PageHeader from "@/components/PageHeader";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Tables } from "@/integrations/supabase/types";
@@ -38,13 +39,9 @@ const ResumeTemplates = () => {
     <div className="min-h-screen bg-background">
       <Navbar />
       <div className="container py-8 md:py-12 px-4">
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-center max-w-2xl mx-auto mb-10">
-          <h1 className="font-display text-3xl md:text-4xl font-bold mb-3">Resume Templates</h1>
-          <p className="text-muted-foreground">
-            Hand-picked, ATS-friendly templates to boost your applications. Download, customise, and ship.
-          </p>
-          <a href="/resume-builder" className="mt-4 inline-flex"><Button className="gap-2"><FileText className="h-4 w-4" /> Or build one online and download a PDF</Button></a>
-        </motion.div>
+        <PageHeader icon={FileText} eyebrow="Free downloads" title="Resume templates"
+          description="Hand-picked, ATS-friendly templates to boost your applications. Download, customise, and ship."
+          actions={<a href="/resume-builder"><Button className="gap-2"><FileText className="h-4 w-4" /> Build one online instead</Button></a>} />
 
         {templates.length === 0 ? (
           <div className="text-center py-16 text-muted-foreground">

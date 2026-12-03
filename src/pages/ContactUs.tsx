@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Mail, Phone, MapPin, Youtube, Instagram, Send } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import HeadlineTicker from "@/components/HeadlineTicker";
@@ -49,8 +50,7 @@ const ContactUs = () => {
       <HeadlineTicker />
       <main className="flex-1 container py-8 px-4">
         <div className="max-w-4xl mx-auto">
-          <h1 className="font-display text-3xl md:text-4xl font-bold text-center mb-2">Contact Us</h1>
-          <p className="text-muted-foreground text-center mb-8">Have questions or feedback? We'd love to hear from you!</p>
+          <PageHeader icon={Mail} eyebrow="We reply fast" title="Contact us" description="Have questions or feedback? We'd love to hear from you!" align="center" />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Contact Form */}

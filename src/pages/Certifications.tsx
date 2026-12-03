@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PageHeader from "@/components/PageHeader";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Card, CardContent } from "@/components/ui/card";
@@ -119,14 +120,8 @@ const Certifications = () => {
     <div className="min-h-screen bg-background">
       <Navbar />
       <div className="container max-w-6xl mx-auto py-10 px-4">
-        <div className="text-center mb-10">
-          <Badge variant="secondary" className="mb-3 gap-1"><Award className="w-3.5 h-3.5" /> Career boosters</Badge>
-          <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight">Top Certifications & Courses</h1>
-          <p className="text-muted-foreground mt-2 max-w-2xl mx-auto">
-            Hand-picked, industry-recognized programs from Coursera, NPTEL, AWS, Google Cloud, Microsoft, Udemy, freeCodeCamp and more.
-            Click any card to start learning.
-          </p>
-        </div>
+        <PageHeader icon={Award} eyebrow="Career boosters" title="Top certifications & courses"
+          description="Hand-picked, industry-recognized programs from Coursera, NPTEL, AWS, Google Cloud, Microsoft, Udemy, freeCodeCamp and more. Click any card to start learning." />
 
         {isAdmin && (
           <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
