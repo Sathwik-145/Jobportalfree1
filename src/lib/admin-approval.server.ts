@@ -43,6 +43,8 @@ export async function readApproval(request: Request) {
   requireSession(identity);
   const { data, error } = await identity.db.from('admin_login_approvals').select('status,expires_at').eq('session_id', identity.sessionId).maybeSingle();
   if (error) throw new Error('Admin approval setup must be installed before access can be granted');
+  // No request exists yet: say so, instead of claiming an email was already sent.
+  if (!data) return { status: 'required' as const };
   return { status: approvalStatus(data), expiresAt: data?.expires_at };
 }
 export async function requestApproval(request: Request) {

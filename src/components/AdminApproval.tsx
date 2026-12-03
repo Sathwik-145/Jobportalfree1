@@ -64,6 +64,9 @@ export function AdminApprovalGate({ children }: { children: ReactNode }) {
     catch (e) { const m = e instanceof Error ? e.message : ""; if (/setup|installed/i.test(m)) setStatus("disabled"); else { setError(m); setStatus("error"); } }
   };
   useEffect(() => { check(); }, []);
+  // First visit with the switch on: send the approval email automatically, once.
+  const [autoSent, setAutoSent] = useState(false);
+  useEffect(() => { if (status === "required" && !autoSent) { setAutoSent(true); request(); } }, [status]);
   useEffect(() => { if (status !== "pending") return; const t = setInterval(check, 5000); return () => clearInterval(t); }, [status]);
   const request = async () => {
     setSending(true); setError("");
