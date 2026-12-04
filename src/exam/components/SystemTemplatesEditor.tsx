@@ -5,6 +5,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { fetchKey, saveKey } from "@/exam/lib/codexamSettings";
 import { renderMail } from "@/exam/lib/mailContent";
+import { useDirty } from "@/hooks/useDirty";
+import { UnsavedChangesPrompt } from "@/components/UnsavedChanges";
 import { SYSTEM_TEMPLATES, SYSTEM_TEMPLATES_KEY, resolveTemplate, type SystemTemplate } from "@/lib/system-mail-templates";
 
 type Id = keyof typeof SYSTEM_TEMPLATES;
@@ -40,10 +42,15 @@ export default function SystemTemplatesEditor({ only }: { only?: Id[] }) {
   const [all, setAll] = useState<Record<string, SystemTemplate>>({});
   const [preview, setPreview] = useState<Record<string, boolean>>({});
   useEffect(() => { fetchKey(SYSTEM_TEMPLATES_KEY, {}).then((v: any) => setAll(Object.fromEntries((Object.keys(SYSTEM_TEMPLATES) as Id[]).map(id => [id, resolveTemplate(v, id)])))); }, []);
-  const save = async () => { try { await saveKey(SYSTEM_TEMPLATES_KEY, all); toast.success("Email templates saved"); } catch { toast.error("Could not save"); } };
+  const { dirty, snapshot, markSaved, bind } = useDirty(all);
+  const save = async (): Promise<boolean> => {
+    const snap = snapshot();
+    try { await saveKey(SYSTEM_TEMPLATES_KEY, all); markSaved(snap); toast.success("Email templates saved"); return true; } catch { toast.error("Could not save"); return false; }
+  };
   const set = (id: Id, patch: Partial<SystemTemplate>) => setAll(a => ({ ...a, [id]: { ...a[id], ...patch } }));
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...bind}>
+      <UnsavedChangesPrompt dirty={dirty} onSave={save} />
       {ids.map(id => { const d = SYSTEM_TEMPLATES[id]; const t = all[id] || d; const rendered = renderMail(t.body, SAMPLE_VARS, false); return (
         <div key={id} className="space-y-2 rounded-2xl border bg-muted/30 p-4">
           <div className="flex items-center justify-between gap-2"><b className="text-sm">{d.label}</b>
@@ -65,7 +72,7 @@ export default function SystemTemplatesEditor({ only }: { only?: Id[] }) {
             </div>
           )}
         </div>); })}
-      <Button onClick={save}>Save email templates</Button>
+      <Button onClick={() => save()}>{dirty ? "Save email templates •" : "Save email templates"}</Button>
     </div>
   );
 }

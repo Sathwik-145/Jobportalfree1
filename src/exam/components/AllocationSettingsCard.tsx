@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { mergeDefaultTemplates } from '@/exam/lib/mailTemplates';
 import { useEffect, useState } from 'react';
 import { Save, Shuffle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -11,13 +12,13 @@ import { ALLOCATION_KEY, normalizeAllocation, DEFAULT_ALLOCATION, type Allocatio
 export default function AllocationSettingsCard({ sections = ['quick', 'approval', 'pool', 'booking'] }: { sections?: Array<'quick' | 'approval' | 'pool' | 'booking'> }) {
   const { exams } = useAuth();
   const [s, setS] = useState<AllocationSettings>(DEFAULT_ALLOCATION);
-  const [templates, setTemplates] = useState(cachedSettings().templates || []);
+  const [templates, setTemplates] = useState(mergeDefaultTemplates(cachedSettings().templates));
   const [saving, setSaving] = useState(false);
   const [slotsText, setSlotsText] = useState(DEFAULT_ALLOCATION.bookingSlots.join(', '));
 
   useEffect(() => {
     fetchKey(ALLOCATION_KEY, null).then(v => { const n = normalizeAllocation(v); setS(n); setSlotsText(n.bookingSlots.join(', ')); });
-    fetchSettings().then(g => setTemplates(g.templates || []));
+    fetchSettings().then(g => setTemplates(mergeDefaultTemplates(g.templates)));
   }, []);
 
   const set = (patch: Partial<AllocationSettings>) => setS(p => ({ ...p, ...patch }));

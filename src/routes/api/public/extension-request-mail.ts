@@ -39,7 +39,7 @@ export const Route = createFileRoute('/api/public/extension-request-mail')({
       const support = z.string().trim().email().max(254).safeParse(general.supportEmail);
       if (support.success) emails.add(support.data.toLowerCase());
       const row = parsed.data;
-      const result = await sendGenericMails({ db, recipients: [...emails].map(email => ({ email })), senderName: mailer.senderName || 'CodeXam', subject: 'CodeXam: new extension request', body: `A student requested an exam extension.\n\nStudent: ${row.name}\nExam: ${row.exam}\nReason: ${row.reason || 'Not provided'}\nSubmitted: ${row.at}\n\nReview in CodeXam Admin → Notifications (/exam-admin/notifications).`, source: 'extension-request' });
+      const result = await sendGenericMails({ db, recipients: [...emails].map(email => ({ email })), senderName: mailer.senderName || 'CodeXam', subject: 'CodeXam: new extension request', body: `A student requested an exam extension.\n\nStudent: ${row.name}\nExam: ${row.exam}\nReason: ${row.reason || 'Not provided'}\nSubmitted: ${row.at}\n\n[button={{siteUrl}}/exam-admin/notifications]Review extension request[/button]`, source: 'extension-request' });
       if (result.failed.length) return Response.json({ error: 'Email delivery incomplete' }, { status: 502 });
       return Response.json({ sent: result.sent });
     } catch (error) {

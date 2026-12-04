@@ -12,7 +12,7 @@ export const SYSTEM_TEMPLATES: Record<"verify_email" | "admin_alert" | "admin_ap
     label: "Admin alert emails",
     vars: ["brand", "who", "action", "name", "email", "details", "time", "link"],
     subject: "{{brand}}: {{who}} {{action}}",
-    body: "Hi Admin,\n\n**{{who}}** {{action}}.\n\n- Name: {{name}}\n- Email: {{email}}\n- Details: {{details}}\n- Time: {{time}}\n\nPlease check here: {{link}}\n\n{{brand}} notifications",
+    body: "Hi Admin,\n\n**{{who}}** {{action}}.\n\n- Name: {{name}}\n- Email: {{email}}\n- Details: {{details}}\n- Time: {{time}}\n\n[button={{link}}]Open in the admin panel[/button]\n\n{{brand}} notifications",
   },
   admin_approval: {
     label: "Admin sign-in approval email",

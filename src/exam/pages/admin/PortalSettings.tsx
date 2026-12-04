@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from '@/lib/router-compat';
 import AdminLayout from '@/exam/components/AdminLayout';
 import { useAuth } from '@/exam/contexts/ExamAuthContext';
@@ -25,6 +25,9 @@ import { Switch } from '@/components/ui/switch';
 import RandomMcqAllot from '@/exam/components/RandomMcqAllot';
 import SystemTemplatesEditor from '@/exam/components/SystemTemplatesEditor';
 import ResultTemplateEditor from '@/exam/components/ResultTemplateEditor';
+import { useDirty } from '@/hooks/useDirty';
+import { UnsavedChangesPrompt } from '@/components/UnsavedChanges';
+import { mergeDefaultTemplates, BOOKING_TEMPLATE_IDS } from '@/exam/lib/mailTemplates';
 import ProctoringSwitches from '@/exam/components/ProctoringSwitches';
 import { plannedExamIds } from '@/exam/lib/examAvailability';
 
@@ -36,11 +39,22 @@ const SECTIONS = [
   ['signups','Sign-ups','Turn accounts into students',UserPlus,'Students'],
   ['windows','Instant access','Grant access & extend windows',Hourglass,'Students'],
   ['sender','Sender','From name & address',AtSign,'Email'],
-  ['templates','Templates','Saved email designs',FileText,'Email'],
+  ['templates','Exam emails','Credentials & invitations',FileText,'Email'],
+  ['alerts','Alerts','Admin alerts & wording',BellRing,'Email'],
+  ['booking','Booking emails','Slot & approval mails',CalendarClock,'Email'],
+  ['reports','Result emails','Result & report wording',FileText,'Email'],
   ['send','Send mails','Credentials & results',Send,'Email'],
   ['schedules','Schedules','Automatic credential mails',CalendarClock,'Email'],
   ['reminders','Reminders','Closing-soon emails',BellRing,'Email'],
 ];
+function SettingRow({ title, hint, children }) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-xl px-1 py-2.5 border-b border-border/50 last:border-0">
+      <div className="min-w-0"><p className="text-sm font-medium">{title}</p>{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
 const SECTION_GROUPS = ['Portal', 'Students', 'Email'];
 
 export default function PortalSettings() {
@@ -65,6 +79,7 @@ export default function PortalSettings() {
   const [filter, setFilter] = useState<'all' | 'personal' | 'portal'>('all');
   const [templateId, setTemplateId] = useState('credentials');
   const [editTplId, setEditTplId] = useState('credentials');
+  const [editBookId, setEditBookId] = useState('slot-confirmed');
   const [sendExamId, setSendExamId] = useState('');
   const [assignExam, setAssignExam] = useState(false);
   const [schQuery, setSchQuery] = useState('');
@@ -114,8 +129,7 @@ export default function PortalSettings() {
     `${st.name} ${st.email} ${contacts[st.id] || ''}`.toLowerCase().includes(query.toLowerCase()) &&
     (filter === 'all' || (filter === 'personal' ? hasPersonal(st) : isGenerated(st) && !contacts[st.id]))
   ), [students, query, filter, contacts]);
-  const savedTemplates = s.templates?.length ? s.templates : DEFAULT_TEMPLATES;
-  const templates = useMemo(() => savedTemplates.some(t => t.id === 'general-notice') ? savedTemplates : [...savedTemplates, DEFAULT_TEMPLATES.find(t => t.id === 'general-notice')], [savedTemplates]);
+  const templates = useMemo(() => mergeDefaultTemplates(s.templates), [s.templates]);
   // Keep the auto-send template copy in sync so the scheduler sends exactly the chosen template
   useEffect(() => {
     if (!schLoaded || !loaded) return;
@@ -124,11 +138,16 @@ export default function PortalSettings() {
       setSch(v => ({ ...v, templateName: t.name, templateSubject: t.subject, templateBody: t.body }));
   }, [schLoaded, loaded, templates, sch.templateId]);
   const activeTpl = templates.find(t => t.id === templateId) || templates[0];
-  const editTpl = templates.find(t => t.id === editTplId) || templates[0];
-  const updateTpl = (id, patch) => { setApproved(false); setS(prev => { const list = prev.templates?.length ? prev.templates : templates; return { ...prev, templates: list.map(t => t.id === id ? { ...t, ...patch } : t) }; }); };
-  const addTpl = () => { const id = `t_${Date.now()}`; setS({ ...s, templates: [...templates, { id, name: 'New template', subject: 'Subject', body: 'Hi {{name}},\n\n' }] }); setEditTplId(id); };
-  const delTpl = id => { if (templates.length <= 1) return; setS({ ...s, templates: templates.filter(t => t.id !== id) }); setEditTplId(templates[0].id); };
-  const saveTemplates = async () => { try { await saveSettings(s); toast.success('Templates saved — you can use them everywhere now'); } catch (e) { toast.error(e.message || 'Could not save'); } };
+  const isBooking = t => BOOKING_TEMPLATE_IDS.includes(t.id) || t.id.startsWith('b_');
+  const examTemplates = templates.filter(t => !isBooking(t));
+  const bookingTemplates = templates.filter(isBooking);
+  const editTpl = examTemplates.find(t => t.id === editTplId) || examTemplates[0];
+  const editBook = bookingTemplates.find(t => t.id === editBookId) || bookingTemplates[0];
+  const updateTpl = (id, patch) => { setApproved(false); setS(prev => ({ ...prev, templates: mergeDefaultTemplates(prev.templates).map(t => t.id === id ? { ...t, ...patch } : t) })); };
+  const addTpl = (prefix = 't', setSel = setEditTplId) => { const id = `${prefix}_${Date.now()}`; setS({ ...s, templates: [...templates, { id, name: 'New template', subject: 'Subject', body: 'Hi {{name}},\n\n' }] }); setSel(id); };
+  const delTpl = (id, fallback, setSel = setEditTplId) => { if (DEFAULT_TEMPLATES.some(t => t.id === id)) return; setS({ ...s, templates: templates.filter(t => t.id !== id) }); setSel(fallback); };
+  const resetTpl = id => { const d = DEFAULT_TEMPLATES.find(t => t.id === id); if (d) { updateTpl(id, { name: d.name, subject: d.subject, body: d.body }); toast.success('Back to the built-in design — it saves by itself'); } };
+  const saveTemplates = async () => { if (await save(true)) toast.success('Templates saved — you can use them everywhere now'); };
   const addAiTpl = (tpl) => { const id = `t_${Date.now()}`; setS({ ...s, templates: [...templates, { id, ...tpl }] }); setEditTplId(id); };
   const examVarsFor = (examId) => {
     const e = exams.find(x => x.id === examId);
@@ -196,15 +215,35 @@ export default function PortalSettings() {
     if (p.email) setContact(st.id, p.email).then(setContacts).catch(() => {});
     toast.success(`${p.email} added — now select and send credentials below`);
   };
-  const save = async () => {
-    try {
-      await saveSettings(s);
-      await saveKey('admin_notify', notifyPrefs);
-      await saveKey('mailer', mailer);
-      await persistSchedules();
-      toast.success('Settings saved');
-    } catch (e) { toast.error(e.message || 'Could not save'); }
+  const { dirty, snapshot, markSaved, bind } = useDirty({ s, notifyPrefs, mailer, scheduleMap });
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const savingRef = useRef(false);
+  const save = async (silent = false): Promise<boolean> => {
+    if (savingRef.current) return false;
+    savingRef.current = true; setSaveState('saving');
+    const snap = snapshot();
+    const steps: [string, () => Promise<unknown>][] = [
+      ['settings', () => saveSettings(s)], ['admin alerts', () => saveKey('admin_notify', notifyPrefs)],
+      ['sender', () => saveKey('mailer', mailer)], ['schedules', () => persistSchedules()],
+    ];
+    const failed: string[] = []; let firstError = '';
+    for (const [label, run] of steps) { try { await run(); } catch (e) { failed.push(label); firstError ||= e?.message || ''; } }
+    savingRef.current = false;
+    if (failed.length) {
+      setSaveState('error');
+      toast.error(`Could not save ${failed.join(', ')}${firstError ? ` — ${firstError}` : '. Check you are signed in as admin and try again.'}`);
+      return false;
+    }
+    markSaved(snap); setSaveState('saved');
+    if (!silent) toast.success('Settings saved');
+    return true;
   };
+  // Save by itself a moment after the last change.
+  useEffect(() => {
+    if (!dirty || !loaded) return;
+    const t = setTimeout(() => { save(true); }, 1800);
+    return () => clearTimeout(t);
+  }, [dirty, loaded, s, notifyPrefs, mailer, scheduleMap]);
   const setOverride = async (id, v) => {
     setOverrides(o => ({ ...o, [id]: v }));
     const { error } = await supabase.from('students').update({ show_results: v }).eq('id', id);
@@ -262,18 +301,50 @@ export default function PortalSettings() {
     setSending(false);
   };
 
+  const templateEditor = ({ list, current, select, add, title, blurb, purpose, fallback, setSel }) => !current ? null : (
+    <div id="ps-templates" className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
+        <h2 className="font-semibold">{title}</h2>
+        <div className="flex flex-wrap gap-2">
+          <AiTemplateButton purpose={purpose} variables={TEMPLATE_VARS} onCreate={tpl => { const id = `${title.startsWith('Booking') ? 'b' : 't'}_${Date.now()}`; setS({ ...s, templates: [...templates, { id, ...tpl }] }); setSel(id); }} />
+          <Button onClick={add} variant="outline" size="sm"><Plus className="w-4 h-4" /> New template</Button>
+          <Button onClick={saveTemplates} size="sm"><Save className="w-4 h-4" /> Save templates</Button>
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground mb-1">{blurb}</p>
+      <p className="text-xs text-muted-foreground mb-4">Placeholders: {TEMPLATE_VARS}. Use <code className="rounded bg-muted px-1">[button=https://…]Label[/button]</code> or <code className="rounded bg-muted px-1">[link=https://…]Label[/link]</code> instead of pasting a bare web address. Changes save by themselves.</p>
+      <div className="flex flex-wrap gap-2 mb-4">
+        {list.map(t => (
+          <button key={t.id} onClick={() => select(t.id)} className={`h-9 px-3 rounded-full text-sm border ${t.id === current.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-background'}`}>{t.name}</button>
+        ))}
+      </div>
+      <div className="flex gap-2 mb-3">
+        <input value={current.name} onChange={e => updateTpl(current.id, { name: e.target.value })} placeholder="Template name" className="flex-1 h-10 px-3 rounded-lg border bg-background text-sm" />
+        {DEFAULT_TEMPLATES.some(t => t.id === current.id)
+          ? <button onClick={() => resetTpl(current.id)} className="h-10 px-3 rounded-lg border text-sm">Reset to built-in</button>
+          : <button onClick={() => delTpl(current.id, fallback, setSel)} className="h-10 px-3 rounded-lg border text-sm text-destructive"><Trash2 className="w-4 h-4" /></button>}
+      </div>
+      <input value={current.subject} onChange={e => updateTpl(current.id, { subject: e.target.value })} placeholder="Subject" className="w-full h-10 px-3 rounded-lg border bg-background text-sm mb-3" />
+      <MailTemplateEditor body={current.body} onChange={body => updateTpl(current.id, { body })} subject={current.subject} onSubjectChange={subject => updateTpl(current.id, { subject })} purpose={`${purpose}: ${current.name}`} variables="{{name}} {{email}} {{password}} {{loginUrl}} {{examTitle}} {{examDate}} {{examTime}} {{examDuration}}" />
+    </div>
+  );
+
   if (!loaded) return <AdminLayout><div className="p-10 flex justify-center"><LogoSpinner size="md" /></div></AdminLayout>;
 
   return (
     <AdminLayout>
-      <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+      <UnsavedChangesPrompt dirty={dirty} onSave={() => save(true)} />
+      <div {...bind} className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
         <header className="page-hero flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow mb-3"><Settings2 className="h-3.5 w-3.5" /> Exam portal</p>
             <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Exam settings</h1>
             <p className="mt-1 max-w-xl text-sm muted-on-ink">How tests behave, what students see, and every email the exam portal sends.</p>
           </div>
-          <button type="button" onClick={save} className="btn-pill btn-pill-accent h-10"><Save className="h-4 w-4" /> Save changes</button>
+          <div className="flex items-center gap-3">
+            <span role="status" className="text-xs muted-on-ink">{saveState === 'saving' ? 'Saving…' : dirty ? 'Unsaved changes — saving automatically' : saveState === 'saved' ? 'All changes saved' : saveState === 'error' ? 'Not saved — press Save changes' : ''}</span>
+            <button type="button" onClick={() => save()} disabled={saveState === 'saving'} className="btn-pill btn-pill-accent h-10"><Save className="h-4 w-4" /> {saveState === 'saving' ? 'Saving…' : 'Save changes'}</button>
+          </div>
         </header>
         <div className="flex min-w-0 flex-col gap-5 md:flex-row md:gap-6">
           <nav aria-label="Settings sections" className="md:w-60 md:shrink-0">
@@ -309,59 +380,36 @@ export default function PortalSettings() {
             {activeTab === 'branding' && <PresentationSettings exam />}
             {activeTab === 'monitoring' && <div className={card}><h2 className="font-semibold mb-1">Monitoring for every test</h2><p className="text-xs text-muted-foreground mb-4">Choose what students must turn on while writing a test.</p><ProctoringSwitches /></div>}
         {activeTab === 'general' && <>
-        <div id="ps-general" className="grid md:grid-cols-2 gap-6 scroll-mt-28">
-          <div className={card}>
-            <h2 className="font-semibold mb-1">Results after submission</h2>
-            <p className="text-xs text-muted-foreground mb-4">When hidden, students see “Thank you for your submission. You will receive your results soon.”</p>
-            {[['show', 'Show results to students'], ['hide', 'Hide results (thank-you message only)']].map(([v, l]) => (
-              <label key={v} className="cx-choice mb-2"><input type="radio" checked={s.resultsMode === v} onChange={() => setS({ ...s, resultsMode: v })} /> {l}</label>
+        <div id="ps-general" className="space-y-6 scroll-mt-28">
+          <section className={`${card} space-y-1`}>
+            <h2 className="font-semibold">After a test</h2>
+            <p className="text-xs text-muted-foreground pb-3">What students see and where they go when they finish. When results are hidden, students see “Thank you for your submission. You will receive your results soon.”</p>
+            <SettingRow title="Show results to students" hint="Turn off to show only the thank-you message.">
+              <Switch aria-label="Show results to students" checked={s.resultsMode === 'show'} onCheckedChange={v => setS(p => ({ ...p, resultsMode: v ? 'show' : 'hide' }))} />
+            </SettingRow>
+            <SettingRow title="Show completed tests on the dashboard" hint="Default for everyone. You can override it per student in the table below.">
+              <Switch aria-label="Show completed tests" checked={s.showCompletedTests === true} onCheckedChange={v => setS(p => ({ ...p, showCompletedTests: v }))} />
+            </SettingRow>
+            <SettingRow title="“Back to Home” button goes to" hint="Where students land after finishing a test.">
+              <select aria-label="Back to Home target" value={s.homeLinkTarget} onChange={e => setS(p => ({ ...p, homeLinkTarget: e.target.value }))} className="h-9 rounded-lg border bg-background px-2 text-sm">
+                <option value="exam">Exam dashboard</option><option value="landing">Job portal landing page</option>
+              </select>
+            </SettingRow>
+          </section>
+          <section className={`${card} space-y-1`}>
+            <h2 className="font-semibold">Student dashboard</h2>
+            <p className="text-xs text-muted-foreground pb-3">Which tests appear on a student’s dashboard.</p>
+            {[['showExpiredTests', 'Expired tests'], ['showUnassignedTests', 'Unassigned tests'], ['showUpcomingTests', 'Upcoming assigned tests']].map(([key, label]) => (
+              <SettingRow key={key} title={label}><Switch aria-label={label} checked={s[key] === true} onCheckedChange={value => setS(prev => ({ ...prev, [key]: value }))} /></SettingRow>
             ))}
-          </div>
-          <div className={card}>
-            <h2 className="font-semibold mb-1">Support email on the exam login page</h2>
-            <p className="text-xs text-muted-foreground mb-4">Shown after a failed sign-in attempt.</p>
-            <label className="flex items-center gap-2 text-sm mb-3"><input type="checkbox" checked={s.showSupportEmail} onChange={e => setS({ ...s, showSupportEmail: e.target.checked })} /> Show “Facing a problem?” with email</label>
-            <input value={s.supportEmail} onChange={e => setS({ ...s, supportEmail: e.target.value })} className="w-full h-10 px-3 rounded-lg border bg-background text-sm" />
-          </div>
+          </section>
+          <section className={`${card} space-y-1`}>
+            <h2 className="font-semibold">Help on the exam login page</h2>
+            <p className="text-xs text-muted-foreground pb-3">Shown after a failed sign-in attempt.</p>
+            <SettingRow title="Show “Facing a problem?” with an email"><Switch aria-label="Show support email" checked={s.showSupportEmail === true} onCheckedChange={v => setS(p => ({ ...p, showSupportEmail: v }))} /></SettingRow>
+            <input aria-label="Support email" type="email" value={s.supportEmail} onChange={e => setS({ ...s, supportEmail: e.target.value })} placeholder="support@example.com" className="mt-2 w-full h-10 px-3 rounded-lg border bg-background text-sm" />
+          </section>
         </div>
-
-
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className={card}>
-            <h2 className="font-semibold mb-1">"Back to Home" button for students</h2>
-            <p className="text-xs text-muted-foreground mb-4">Where students go after finishing a test.</p>
-            {[['exam', 'Exam dashboard (default)'], ['landing', 'Job portal landing page']].map(([v, l]) => (
-              <label key={v} className="cx-choice mb-2"><input type="radio" checked={s.homeLinkTarget === v} onChange={() => setS({ ...s, homeLinkTarget: v })} /> {l}</label>
-            ))}
-          </div>
-          <div className={card}>
-            <h2 className="font-semibold mb-1">Completed tests on student dashboard</h2>
-            <p className="text-xs text-muted-foreground mb-4">Default for everyone. You can override per student in the table below.</p>
-            {[[true, 'Show completed tests'], [false, 'Hide completed tests']].map(([v, l]) => (
-              <label key={String(v)} className="cx-choice mb-2"><input type="radio" checked={s.showCompletedTests === v} onChange={() => setS({ ...s, showCompletedTests: v })} /> {l}</label>
-            ))}
-          </div>
-        </div>
-
-        <section className={`${card} space-y-4`}>
-          <h2 className="font-semibold">Student dashboard visibility</h2>
-          {[
-            ['showExpiredTests', 'Expired tests'],
-            ['showUnassignedTests', 'Unassigned tests'],
-            ['showUpcomingTests', 'Upcoming assigned tests'],
-          ].map(([key, label]) => <label key={key} className="flex items-center justify-between gap-3 text-sm">
-            <span>{label}</span><Switch aria-label={label} checked={s[key] === true} onCheckedChange={value => setS(prev => ({ ...prev, [key]: value }))} />
-          </label>)}
-        </section>
-        <section className={`${card} space-y-4`}>
-          <h2 className="font-semibold">Admin email alerts</h2>
-          <p className="text-sm text-muted-foreground">jobportalfreeofficial@gmail.com</p>
-          <label className="flex items-center justify-between gap-3 text-sm"><span>All admin alerts</span><Switch aria-label="All admin alerts" checked={notifyPrefs.all !== false} onCheckedChange={value => setNotifyPrefs(prev => ({ ...prev, all: value }))} /></label>
-          {Object.entries(ADMIN_EVENTS).map(([event, config]) => <label key={event} className="flex items-center justify-between gap-3 text-sm">
-            <span>{config.title.charAt(0).toUpperCase() + config.title.slice(1)}</span>
-            <Switch aria-label={config.title} disabled={notifyPrefs.all === false} checked={notifyPrefs[event] !== false} onCheckedChange={value => setNotifyPrefs(prev => ({ ...prev, [event]: value }))} />
-          </label>)}
-        </section>
         </>}
 
         {activeTab === 'sender' && <>
@@ -580,31 +628,26 @@ export default function PortalSettings() {
 
         </>}
 
-        {activeTab === 'templates' && <>
-        <div className={card}><h2 className="font-semibold mb-1">Result email</h2><p className="text-xs text-muted-foreground mb-4">Wording of the result email. Admin alert and verify-email wording live in Job Portal admin → Admin Controls.</p><ResultTemplateEditor /></div>
-        <div id="ps-templates" className={card}>
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
-            <h2 className="font-semibold">Email templates</h2>
-            <div className="flex flex-wrap gap-2">
-              <AiTemplateButton purpose="exam credentials / invitation" variables={TEMPLATE_VARS} onCreate={addAiTpl} />
-              <Button onClick={addTpl} variant="outline" size="sm"><Plus className="w-4 h-4" /> New template</Button>
-              <Button onClick={saveTemplates} size="sm"><Save className="w-4 h-4" /> Save templates</Button>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground mb-4">Placeholders: {TEMPLATE_VARS}. Exam times come from the test you pick when sending. Click <b>Save templates</b> after editing so your changes are kept and can be used in the exam portal and schedules.</p>
-          <div className="flex flex-wrap gap-2 mb-4">
-            {templates.map(t => (
-              <button key={t.id} onClick={() => setEditTplId(t.id)} className={`h-9 px-3 rounded-full text-sm border ${t.id === editTpl.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-background'}`}>{t.name}</button>
-            ))}
-          </div>
-          <div className="flex gap-2 mb-3">
-            <input value={editTpl.name} onChange={e => updateTpl(editTpl.id, { name: e.target.value })} placeholder="Template name" className="flex-1 h-10 px-3 rounded-lg border bg-background text-sm" />
-            <button onClick={() => delTpl(editTpl.id)} disabled={templates.length <= 1} className="h-10 px-3 rounded-lg border text-sm text-destructive disabled:opacity-40"><Trash2 className="w-4 h-4" /></button>
-          </div>
-          <input value={editTpl.subject} onChange={e => updateTpl(editTpl.id, { subject: e.target.value })} placeholder="Subject" className="w-full h-10 px-3 rounded-lg border bg-background text-sm mb-3" />
-          <MailTemplateEditor body={editTpl.body} onChange={body => updateTpl(editTpl.id, { body })} subject={editTpl.subject} onSubjectChange={subject => updateTpl(editTpl.id, { subject })} purpose={`exam credentials / invitation: ${editTpl.name}`} variables="{{name}} {{email}} {{password}} {{loginUrl}} {{examTitle}} {{examDuration}}" />
-        </div>
+        {activeTab === 'templates' && templateEditor({ list: examTemplates, current: editTpl, select: setEditTplId, add: () => addTpl('t', setEditTplId), title: 'Exam emails', blurb: 'Credentials, invitations, reminders and notices sent to students. Booking and approval emails are in the Booking emails tab.', purpose: 'exam credentials / invitation', fallback: examTemplates[0]?.id, setSel: setEditTplId })}
 
+        {activeTab === 'booking' && templateEditor({ list: bookingTemplates, current: editBook, select: setEditBookId, add: () => addTpl('b', setEditBookId), title: 'Booking emails', blurb: 'Emails students get after booking a slot or being approved. To use one, open Test allocation → Default approval email and choose it. Links are sent as buttons.', purpose: 'slot booking confirmation with login details', fallback: bookingTemplates[0]?.id, setSel: setEditBookId })}
+
+        {activeTab === 'alerts' && <>
+        <div className={card}><h2 className="font-semibold mb-1">Alert emails</h2><p className="text-xs text-muted-foreground mb-4">Every automatic alert the site sends, in one place. First choose which events email the admin, then edit the wording of each alert. Each email has a live preview, and links are sent as buttons.</p>
+          <h3 className="text-sm font-semibold mb-1">Which events email the admin</h3>
+          <p className="text-xs text-muted-foreground mb-2">Sent to the admin email and the support email. Extra recipients per event are in Job Portal admin → Admin Controls.</p>
+          <SettingRow title="All admin alerts" hint="Master switch for the list below."><Switch aria-label="All admin alerts" checked={notifyPrefs.all !== false} onCheckedChange={value => setNotifyPrefs(prev => ({ ...prev, all: value }))} /></SettingRow>
+          <div className="grid sm:grid-cols-2 gap-x-8">
+            {Object.entries(ADMIN_EVENTS).map(([event, config]) => <SettingRow key={event} title={config.title.charAt(0).toUpperCase() + config.title.slice(1)}>
+              <Switch aria-label={config.title} disabled={notifyPrefs.all === false} checked={notifyPrefs[event] !== false} onCheckedChange={value => setNotifyPrefs(prev => ({ ...prev, [event]: value }))} />
+            </SettingRow>)}
+          </div>
+          <h3 className="text-sm font-semibold mt-6 mb-2">Alert email wording</h3>
+          <SystemTemplatesEditor /></div>
+        </>}
+
+        {activeTab === 'reports' && <>
+        <div className={card}><h2 className="font-semibold mb-1">Report emails</h2><p className="text-xs text-muted-foreground mb-4">The email students get with their result and report. It is used for manual sends, delayed sends and automatic sends. You can still change the wording for a single send on the Send mails tab.</p><ResultTemplateEditor /></div>
         </>}
 
         {activeTab === 'send' && <>

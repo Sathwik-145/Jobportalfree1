@@ -13,6 +13,8 @@ import { ADMIN_EVENTS } from "@/lib/admin-events";
 import { DEFAULT_MEDIA, MEDIA_KEY, type MediaSettings } from "@/exam/components/MediaProctor";
 import { currentAdminSessionId } from "@/lib/adminSessions";
 import { AdminApprovalSwitch, PendingApprovals } from "@/components/AdminApproval";
+import { useDirty } from "@/hooks/useDirty";
+import { UnsavedChangesPrompt } from "@/components/UnsavedChanges";
 import SystemTemplatesEditor from "@/exam/components/SystemTemplatesEditor";
 
 type Session = { id: string; email: string | null; device: string | null; created_at: string; last_seen: string; revoked_at: string | null; ended_at: string | null };
@@ -55,17 +57,20 @@ export default function AdminControls() {
     fetchKey(MEDIA_KEY, DEFAULT_MEDIA).then((m: MediaSettings) => setMedia({ ...DEFAULT_MEDIA, ...(m || {}) }));
   }, []);
 
-  const saveAlerts = async () => {
+  const { dirty, snapshot, markSaved, bind } = useDirty({ prefs, rcpt, allText, media });
+  const saveAlerts = async (): Promise<boolean> => {
     const next = { ...rcpt, all: splitEmails(allText) };
-    try { await saveKey("admin_notify", prefs); await saveKey("admin_notify_recipients", next); setRcpt(next); toast.success("Alert settings saved"); }
-    catch { toast.error("Could not save"); }
+    const snap = snapshot();
+    try { await saveKey("admin_notify", prefs); await saveKey("admin_notify_recipients", next); setRcpt(next); markSaved(snap); toast.success("Alert settings saved"); return true; }
+    catch { toast.error("Could not save"); return false; }
   };
   const saveMedia = async (m: MediaSettings) => { setMedia(m); try { await saveKey(MEDIA_KEY, m); toast.success("Saved for all tests"); } catch { toast.error("Could not save"); } };
 
   const me = currentAdminSessionId();
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 max-w-5xl" {...bind}>
+      <UnsavedChangesPrompt dirty={dirty} onSave={saveAlerts} />
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2"><SlidersHorizontal className="w-6 h-6 text-primary" /> Admin Controls</h1>
         <p className="text-sm text-muted-foreground mt-1">Sign-in alerts, devices, test monitoring and alert email wording in one place. Random MCQ tests are in Exam Settings → Schedules.</p>
@@ -94,7 +99,7 @@ export default function AdminControls() {
         </div>
         <div className="space-y-1"><span className="text-sm font-medium">Also send every alert to</span>
           <Input placeholder="name@example.com, other@example.com" value={allText} onChange={e => setAllText(e.target.value)} /></div>
-        <Button onClick={saveAlerts}>Save alert settings</Button>
+        <Button onClick={() => saveAlerts()}>Save alert settings</Button>
         <div className="pt-2 border-t"><h3 className="font-semibold text-sm mb-2">Alert email wording</h3><SystemTemplatesEditor only={["admin_alert"]} /></div>
       </CardContent></Card>
 

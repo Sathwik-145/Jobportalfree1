@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { mergeDefaultTemplates } from '@/exam/lib/mailTemplates';
 import { useEffect, useState } from 'react';
 import { Check, Copy, Mail, Shuffle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -21,7 +22,7 @@ const toLocalInput = (iso?: string | null) => {
 export default function ApproveRegistrationsDialog({ target, onClose, onDone }: { target: ApproveTarget | null; onClose: () => void; onDone: (results: any[]) => void }) {
   const { exams } = useAuth();
   const [alloc, setAlloc] = useState(DEFAULT_ALLOCATION);
-  const [templates, setTemplates] = useState(cachedSettings().templates || []);
+  const [templates, setTemplates] = useState(mergeDefaultTemplates(cachedSettings().templates));
   const [examId, setExamId] = useState('');
   const [startMode, setStartMode] = useState<'booked' | 'now' | 'custom'>('booked');
   const [startAt, setStartAt] = useState(toLocalInput());
@@ -37,7 +38,7 @@ export default function ApproveRegistrationsDialog({ target, onClose, onDone }: 
     setStartMode(target.bookedStart ? 'booked' : 'now');
     setStartAt(toLocalInput(target.bookedStart));
     fetchKey(ALLOCATION_KEY, null).then(v => { const a = normalizeAllocation(v); setAlloc(a); setWindowMinutes(a.approvalWindowMinutes); setTemplateId(a.approvalTemplateId); });
-    fetchSettings().then(g => setTemplates(g.templates || []));
+    fetchSettings().then(g => setTemplates(mergeDefaultTemplates(g.templates)));
   }, [target]);
 
   const published = (exams || []).filter(e => e.status !== 'draft');
