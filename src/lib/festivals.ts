@@ -196,3 +196,24 @@ export const DAY_TEMPLATES: { id: string; name: string; effect: FestivalEffect; 
   { id: "sunset", name: "Sunset embers", effect: "embers", aurora: true, colors: ["oklch(0.72 0.18 45)", "oklch(0.66 0.2 15)", "oklch(0.8 0.15 85)"] },
 ]
 export const dayTemplate = (id?: string) => DAY_TEMPLATES.find(t => t.id === id) || DAY_TEMPLATES[0];
+
+/** Next occurrences of festivals (by their main day), soonest first. Respects admin dates and the "off" list. */
+export function upcomingFestivals(s: FestivalSettings, today = new Date(), limit = 5): { festival: Festival; date: string; days: number }[] {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const out: { festival: Festival; date: string; days: number }[] = [];
+  for (const f of FESTIVALS) {
+    if (s.disabled.includes(f.id)) continue;
+    let best: { date: string; days: number } | null = null;
+    for (const year of [start.getFullYear(), start.getFullYear() + 1]) {
+      const r = festivalRange(f, year, s);
+      const main = f.fixed ? `${year}-${f.fixed}` : f.dates?.[year];
+      const mainDate = main || (r ? iso(new Date(new Date(`${r.start}T00:00:00`).getTime() + (f.before ?? 1) * day)) : null);
+      if (!mainDate) continue;
+      const days = Math.round((new Date(`${mainDate}T00:00:00`).getTime() - start.getTime()) / day);
+      if (days >= 0 && (!best || days < best.days)) best = { date: mainDate, days };
+    }
+    if (best) out.push({ festival: f, ...best });
+  }
+  return out.sort((a, b) => a.days - b.days).slice(0, limit);
+}
+export const daysLabel = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);

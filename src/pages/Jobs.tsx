@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import RecentlyViewed from "@/components/RecentlyViewed";
 import { useSearchParams } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
 import { Input } from "@/components/ui/input";
@@ -188,6 +189,7 @@ const Jobs = () => {
           </div>
         ) : (
           <>
+            <RecentlyViewed />
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
               {pageItems.map((job) => (
                 <JobCard key={job.id} job={job} isSaved={savedJobs.includes(job.id)} onToggleSave={() => toggleSave(job.id)} match={matches.get(job.id) ?? null} compareSelected={compareIds.includes(job.id)} onToggleCompare={() => toggleCompare(job.id)} />

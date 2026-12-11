@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import ProfileStrength from "@/components/ProfileStrength";
 import { supabase } from "@/lib/db-client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -87,6 +88,8 @@ const Profile = () => {
       <Navbar />
       <div className="container py-6 px-4 md:py-8 max-w-2xl">
         <header className="relative mb-7 overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/15 via-card to-accent/40 p-6 sm:p-8"><p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-primary">Career workspace</p><h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Your career, in focus</h1><p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">Keep your story up to date and make your next application stand out.</p></header>
+
+        <ProfileStrength data={{ ...form, hasResume: !!profile?.resume_url }} />
 
         <UserDashboard />
 

@@ -628,3 +628,20 @@ html[data-festival-colors] :is(.bg-primary, .portal-banner) .copy-chip.copy-chip
   .btn-shine::after { display: none; }
   .card-interactive:hover { transform: none; }
 }
+
+/* ---- Design polish: soft background glow, gentle page entrance, richer cards ---- */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60rem 30rem at 8% -8%, hsl(var(--primary) / .10), transparent 60%),
+    radial-gradient(50rem 28rem at 100% 0%, hsl(var(--accent) / .22), transparent 60%);
+}
+@keyframes page-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+main > *, .page-enter { animation: page-rise .45s cubic-bezier(.2,.7,.2,1) both; }
+main > *:nth-child(2) { animation-delay: .05s; } main > *:nth-child(3) { animation-delay: .1s; } main > *:nth-child(4) { animation-delay: .15s; }
+.surface { transition: box-shadow .2s ease, border-color .2s ease; }
+.surface:hover { border-color: hsl(var(--primary) / .25); box-shadow: var(--shadow-glow, 0 12px 30px -16px hsl(var(--primary) / .35)); }
+.eyebrow { letter-spacing: .16em; }
+h1.font-display { text-wrap: balance; }
+::placeholder { opacity: .65; }
+@media (prefers-reduced-motion: reduce) { main > *, .page-enter { animation: none; } }

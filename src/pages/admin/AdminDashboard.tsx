@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import AdminCommandPalette from "@/components/AdminCommandPalette";
+import { UpcomingFestivalsCard, UpcomingFestivalsChip } from "@/components/UpcomingFestivals";
 import { Rocket, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Link, Outlet, useLocation } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
@@ -156,6 +158,7 @@ const AdminDashboard = () => {
 
   return (
     <div className="min-h-screen bg-muted/30">
+      <AdminCommandPalette items={allNavItems.map((i) => ({ label: i.label, to: i.to, group: i.group }))} />
       <Navbar />
       <HeadlineTicker />
       <div className="container max-w-7xl mx-auto py-4 px-4 md:py-8">
@@ -186,7 +189,7 @@ const AdminDashboard = () => {
           <main className="flex-1 min-w-0 max-w-5xl mx-auto w-full md:pl-2"><AdminApprovalGate>
             {isOverview ? (
               <div>
-                <header className="surface-ink relative mb-6 overflow-hidden p-6 md:p-8"><div className="grid-dots absolute inset-0 opacity-30" aria-hidden="true" /><div className="relative eyebrow mb-4"><LayoutDashboard className="h-3.5 w-3.5" /> Admin workspace</div><h1 className="relative font-display text-2xl md:text-4xl font-extrabold tracking-tight">Your command center</h1><p className="relative mt-3 max-w-lg text-sm leading-relaxed muted-on-ink">Jobs, candidates, mail, the website and the CodeXam exam portal — every admin tool in one place.</p><div className="relative mt-5 flex flex-wrap gap-2"><Link to="/exam-admin" className="btn-pill btn-pill-accent h-9 text-xs"><Code2 className="h-3.5 w-3.5" /> Open CodeXam admin</Link><Link to="/admin/post-job" className="btn-pill h-9 border border-ink-foreground/20 text-xs text-ink-foreground hover:bg-ink-foreground/10"><PlusCircle className="h-3.5 w-3.5" /> Post a job</Link></div><Link to="/admin/backup" className="relative mt-4 inline-flex items-center gap-2 rounded-full border border-ink-foreground/15 bg-ink-foreground/5 px-3 py-1.5 text-xs font-medium text-ink-foreground hover:border-accent"><DatabaseBackup className="h-3.5 w-3.5 text-accent" /> Last backup: {formatBackupDate(lastBackup)}</Link></header>
+                <header className="surface-ink relative mb-6 overflow-hidden p-6 md:p-8"><div className="grid-dots absolute inset-0 opacity-30" aria-hidden="true" /><div className="relative eyebrow mb-4"><LayoutDashboard className="h-3.5 w-3.5" /> Admin workspace</div><h1 className="relative font-display text-2xl md:text-4xl font-extrabold tracking-tight">Your command center</h1><p className="relative mt-3 max-w-lg text-sm leading-relaxed muted-on-ink">Jobs, candidates, mail, the website and the CodeXam exam portal — every admin tool in one place.</p><div className="relative mt-5 flex flex-wrap items-center gap-2"><UpcomingFestivalsChip /><Link to="/exam-admin" className="btn-pill btn-pill-accent h-9 text-xs"><Code2 className="h-3.5 w-3.5" /> Open CodeXam admin</Link><Link to="/admin/post-job" className="btn-pill h-9 border border-ink-foreground/20 text-xs text-ink-foreground hover:bg-ink-foreground/10"><PlusCircle className="h-3.5 w-3.5" /> Post a job</Link></div><Link to="/admin/backup" className="relative mt-4 inline-flex items-center gap-2 rounded-full border border-ink-foreground/15 bg-ink-foreground/5 px-3 py-1.5 text-xs font-medium text-ink-foreground hover:border-accent"><DatabaseBackup className="h-3.5 w-3.5 text-accent" /> Last backup: {formatBackupDate(lastBackup)}</Link></header>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
                   {[
                     { icon: Briefcase, label: "Active jobs", value: stats.activeJobs, sub: `${stats.jobs} total`, to: "/admin/manage-jobs" },
@@ -224,6 +227,7 @@ const AdminDashboard = () => {
                   </Card>
                   <Card className="rounded-2xl border-border/60 shadow-sm lg:col-span-3">
                     <CardContent className="p-4 md:p-5">
+                      <div className="mb-4"><UpcomingFestivalsCard /></div>
                       <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-semibold md:text-base">Recent applications</h3><Link to="/admin/applications" className="link-grow text-xs font-medium text-primary">View all</Link></div>
                       {recent.length === 0 ? <p className="text-sm text-muted-foreground">Nothing yet. New applications show up here.</p> : (
                         <ul className="divide-y">

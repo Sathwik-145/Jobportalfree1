@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { addRecent } from "@/lib/recentJobs";
 import { useFeature } from "@/hooks/useFeature";
 import { useParams, useNavigate, Link } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
@@ -68,6 +69,7 @@ const JobDetail = () => {
       return;
     }
     setJob(data);
+    if (data) addRecent({ id: data.id, title: data.title || "Job", company: data.company || "" });
     setIsLoading(false);
   };
 

@@ -12,6 +12,8 @@ import { fetchKey } from '@/exam/lib/codexamSettings';
 import { toast } from 'sonner';
 import ThemeToggle from './ThemeToggle';
 import { useAdminPending } from '@/hooks/useAdminPending';
+import { useFeature } from '@/hooks/useFeature';
+import AdminCommandPalette from '@/components/AdminCommandPalette';
 
 /** One list drives the sidebar, the phone menu and the page title. */
 export const EXAM_ADMIN_NAV = [
@@ -28,6 +30,9 @@ export const EXAM_ADMIN_NAV = [
   ] },
   { group: 'Students', items: [
     { label: 'Students', path: '/exam-admin/students', icon: Users },
+    { label: 'Leaderboard', path: '/exam-admin/leaderboard', icon: Trophy },
+  ] },
+  { group: 'Sign-ups', items: [
     { label: 'Registrations', path: '/exam-admin/registrations', icon: UserPlus },
     { label: 'Registration links', path: '/exam-admin/registration-links', icon: Link2 },
     { label: 'Link registrants', path: '/exam-admin/link-registrants', icon: Users2 },
@@ -41,7 +46,6 @@ export const EXAM_ADMIN_NAV = [
   { group: 'Results', items: [
     { label: 'Reports', path: '/exam-admin/reports', icon: BarChart3 },
     { label: 'Analytics', path: '/exam-admin/analytics', icon: PieChart },
-    { label: 'Leaderboard', path: '/exam-admin/leaderboard', icon: Trophy },
     { label: 'Re-evaluations', path: '/exam-admin/reevaluations', icon: MessageSquareWarning },
     { label: 'Feedback', path: '/exam-admin/feedback', icon: MessageSquare },
   ] },
@@ -75,6 +79,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     return () => { clearInterval(timer); window.removeEventListener('extension-requests-changed', load); };
   }, []);
   const { user } = useAuth();
+  const tabsOn = useFeature('exam-admin-tabs').live;
   const location = useLocation();
   const navRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -112,6 +117,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="codexam-theme min-h-screen flex font-sans bg-background">
+      <AdminCommandPalette items={EXAM_ADMIN_NAV.flatMap(g => g.items.map(i => ({ label: i.label, to: i.path, group: `CodeXam · ${g.group}` })))} />
       {mobileOpen && <div className="fixed inset-0 z-40 bg-foreground/40 backdrop-blur-sm md:hidden" onClick={() => setMobileOpen(false)} />}
       <aside
         className={`codexam-sidebar cx-rail fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[17rem] shrink-0 flex-col transition-[transform,width] duration-300 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} md:sticky md:top-0 md:translate-x-0 ${collapsed ? 'md:w-[4.5rem]' : 'md:w-64'}`}
@@ -222,6 +228,16 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         {current && <div className="hidden items-center gap-2 px-8 pt-6 text-xs text-muted-foreground md:flex">
           <Terminal className="h-3.5 w-3.5" /><ExamBrandName /><span>/</span><span>{currentGroup.group}</span><span>/</span><span className="font-semibold text-foreground">{current.label}</span>
         </div>}
+        {tabsOn && currentGroup && currentGroup.items.length > 1 && (
+          <nav aria-label={`${currentGroup.group} pages`} className="flex gap-1 overflow-x-auto px-4 pt-4 md:px-8">
+            {currentGroup.items.map(i => (
+              <Link key={i.path} to={i.path} aria-current={isActive(i.path) ? 'page' : undefined}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${isActive(i.path) ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-muted'}`}>
+                <i.icon className="h-3.5 w-3.5" />{i.label}
+              </Link>
+            ))}
+          </nav>
+        )}
         {children}
       </main>
     </div>
