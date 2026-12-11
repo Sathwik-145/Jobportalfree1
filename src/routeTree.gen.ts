@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CertificationsRouteImport } from './routes/certifications'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as ChatsRouteImport } from './routes/chats'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ExamInstructionsRouteImport } from './routes/exam-instructions'
 import { Route as ExamLoginRouteImport } from './routes/exam-login'
@@ -67,6 +68,7 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiExecuteCodeRouteImport } from './routes/api/execute-code'
 import { Route as AssessmentsIndexRouteImport } from './routes/assessments.index'
 import { Route as AssessmentsTestRouteImport } from './routes/assessments/test'
+import { Route as CSlugRouteImport } from './routes/c.$slug'
 import { Route as ExamAdminIndexRouteImport } from './routes/exam-admin.index'
 import { Route as ExamAdminAnalyticsRouteImport } from './routes/exam-admin.analytics'
 import { Route as ExamAdminFeedbackRouteImport } from './routes/exam-admin.feedback'
@@ -133,6 +135,11 @@ const CertificationsRoute = CertificationsRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatsRoute = ChatsRouteImport.update({
+  id: '/chats',
+  path: '/chats',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -405,6 +412,11 @@ const AssessmentsTestRoute = AssessmentsTestRouteImport.update({
   path: '/assessments/test',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CSlugRoute = CSlugRouteImport.update({
+  id: '/c/$slug',
+  path: '/c/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExamAdminIndexRoute = ExamAdminIndexRouteImport.update({
   id: '/exam-admin/',
   path: '/exam-admin/',
@@ -656,6 +668,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/certifications': typeof CertificationsRoute
   '/chat': typeof ChatRoute
+  '/chats': typeof ChatsRoute
   '/contact': typeof ContactRoute
   '/exam-instructions': typeof ExamInstructionsRoute
   '/exam-login': typeof ExamLoginRoute
@@ -709,6 +722,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/api/execute-code': typeof ApiExecuteCodeRoute
   '/assessments/test': typeof AssessmentsTestRoute
+  '/c/$slug': typeof CSlugRoute
   '/exam-admin/analytics': typeof ExamAdminAnalyticsRoute
   '/exam-admin/feedback': typeof ExamAdminFeedbackRoute
   '/exam-admin/fib': typeof ExamAdminFibRoute
@@ -763,6 +777,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRouteWithChildren
   '/certifications': typeof CertificationsRoute
   '/chat': typeof ChatRoute
+  '/chats': typeof ChatsRoute
   '/contact': typeof ContactRoute
   '/exam-instructions': typeof ExamInstructionsRoute
   '/exam-login': typeof ExamLoginRoute
@@ -816,6 +831,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/api/execute-code': typeof ApiExecuteCodeRoute
   '/assessments/test': typeof AssessmentsTestRoute
+  '/c/$slug': typeof CSlugRoute
   '/exam-admin/analytics': typeof ExamAdminAnalyticsRoute
   '/exam-admin/feedback': typeof ExamAdminFeedbackRoute
   '/exam-admin/fib': typeof ExamAdminFibRoute
@@ -871,6 +887,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/certifications': typeof CertificationsRoute
   '/chat': typeof ChatRoute
+  '/chats': typeof ChatsRoute
   '/contact': typeof ContactRoute
   '/exam-instructions': typeof ExamInstructionsRoute
   '/exam-login': typeof ExamLoginRoute
@@ -924,6 +941,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/execute-code': typeof ApiExecuteCodeRoute
   '/assessments/test': typeof AssessmentsTestRoute
+  '/c/$slug': typeof CSlugRoute
   '/exam-admin/analytics': typeof ExamAdminAnalyticsRoute
   '/exam-admin/feedback': typeof ExamAdminFeedbackRoute
   '/exam-admin/fib': typeof ExamAdminFibRoute
@@ -980,6 +998,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/certifications'
     | '/chat'
+    | '/chats'
     | '/contact'
     | '/exam-instructions'
     | '/exam-login'
@@ -1033,6 +1052,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/execute-code'
     | '/assessments/test'
+    | '/c/$slug'
     | '/exam-admin/analytics'
     | '/exam-admin/feedback'
     | '/exam-admin/fib'
@@ -1087,6 +1107,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/certifications'
     | '/chat'
+    | '/chats'
     | '/contact'
     | '/exam-instructions'
     | '/exam-login'
@@ -1140,6 +1161,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/execute-code'
     | '/assessments/test'
+    | '/c/$slug'
     | '/exam-admin/analytics'
     | '/exam-admin/feedback'
     | '/exam-admin/fib'
@@ -1194,6 +1216,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/certifications'
     | '/chat'
+    | '/chats'
     | '/contact'
     | '/exam-instructions'
     | '/exam-login'
@@ -1247,6 +1270,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/execute-code'
     | '/assessments/test'
+    | '/c/$slug'
     | '/exam-admin/analytics'
     | '/exam-admin/feedback'
     | '/exam-admin/fib'
@@ -1302,6 +1326,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   CertificationsRoute: typeof CertificationsRoute
   ChatRoute: typeof ChatRoute
+  ChatsRoute: typeof ChatsRoute
   ContactRoute: typeof ContactRoute
   ExamInstructionsRoute: typeof ExamInstructionsRoute
   ExamLoginRoute: typeof ExamLoginRoute
@@ -1328,6 +1353,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiExecuteCodeRoute: typeof ApiExecuteCodeRoute
   AssessmentsTestRoute: typeof AssessmentsTestRoute
+  CSlugRoute: typeof CSlugRoute
   ExamAdminAnalyticsRoute: typeof ExamAdminAnalyticsRoute
   ExamAdminFeedbackRoute: typeof ExamAdminFeedbackRoute
   ExamAdminFibRoute: typeof ExamAdminFibRoute
@@ -1405,6 +1431,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chats': {
+      id: '/chats'
+      path: '/chats'
+      fullPath: '/chats'
+      preLoaderRoute: typeof ChatsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -1783,6 +1816,13 @@ declare module '@tanstack/react-router' {
       path: '/assessments/test'
       fullPath: '/assessments/test'
       preLoaderRoute: typeof AssessmentsTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/$slug': {
+      id: '/c/$slug'
+      path: '/c/$slug'
+      fullPath: '/c/$slug'
+      preLoaderRoute: typeof CSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/exam-admin/': {
@@ -2186,6 +2226,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   CertificationsRoute: CertificationsRoute,
   ChatRoute: ChatRoute,
+  ChatsRoute: ChatsRoute,
   ContactRoute: ContactRoute,
   ExamInstructionsRoute: ExamInstructionsRoute,
   ExamLoginRoute: ExamLoginRoute,
@@ -2212,6 +2253,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiExecuteCodeRoute: ApiExecuteCodeRoute,
   AssessmentsTestRoute: AssessmentsTestRoute,
+  CSlugRoute: CSlugRoute,
   ExamAdminAnalyticsRoute: ExamAdminAnalyticsRoute,
   ExamAdminFeedbackRoute: ExamAdminFeedbackRoute,
   ExamAdminFibRoute: ExamAdminFibRoute,

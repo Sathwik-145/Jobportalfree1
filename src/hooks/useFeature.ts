@@ -26,7 +26,7 @@ export function useEverything() {
     items: g.items.flatMap((it) => {
       if (!it.feature) return [it];
       const live = isPublished(it.feature, flags);
-      if (live) return [{ ...it, badge: it.feature === "mock-interviews" ? "New" : it.badge }];
+      if (live) return [{ ...it, badge: it.liveBadge ?? it.badge }];
       if (isAdmin) return [{ ...it, badge: "Preview" }];
       return it.hideWhenOff ? [] : [it];
     }),

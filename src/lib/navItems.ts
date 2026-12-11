@@ -3,7 +3,7 @@ import {
   Code2, MessagesSquare, Mail,
 } from "lucide-react";
 
-export type NavItem = { to: string; label: string; desc?: string; icon: typeof Briefcase; badge?: string; feature?: string; hideWhenOff?: boolean };
+export type NavItem = { to: string; label: string; desc?: string; icon: typeof Briefcase; badge?: string; feature?: string; hideWhenOff?: boolean; liveBadge?: string };
 
 /** Everything a student can use, grouped in one menu (desktop hover panel and phone sheet). */
 export const EVERYTHING: { group: string; blurb: string; items: NavItem[] }[] = [
@@ -23,7 +23,7 @@ export const EVERYTHING: { group: string; blurb: string; items: NavItem[] }[] = 
     items: [
       { to: "/assessments", label: "Skill assessments", desc: "Free timed practice tests", icon: ClipboardCheck },
       { to: "/interview-prep", label: "Interview prep", desc: "Questions & tips", icon: GraduationCap },
-      { to: "/mock-interviews", label: "Mock interviews", desc: "Practice live rounds", icon: Mic, badge: "Soon", feature: "mock-interviews" },
+      { to: "/mock-interviews", label: "Mock interviews", desc: "Practice live rounds", icon: Mic, badge: "Soon", feature: "mock-interviews", liveBadge: "New" },
       { to: "/admin/concepts", label: "Important concepts", desc: "Quick revision notes", icon: Lightbulb },
       { to: "/certifications", label: "Certifications", desc: "Free courses that count", icon: Award },
       { to: "/resume-builder", label: "Resume builder", desc: "Build a PDF in minutes", icon: FileText, badge: "New", feature: "resume-builder", hideWhenOff: true },
@@ -37,6 +37,7 @@ export const EVERYTHING: { group: string; blurb: string; items: NavItem[] }[] = 
       { to: "/exam-login", label: "CodeXam exam login", desc: "Your assigned exams", icon: Code2 },
       { to: "/start", label: "Quick start an exam", desc: "Begin in seconds", icon: ClipboardCheck },
       { to: "/chat", label: "JobBot AI chat", desc: "Ask anything about careers", icon: MessagesSquare, badge: "AI" },
+      { to: "/chats", label: "Private chat", desc: "Chat with a password", icon: MessagesSquare, feature: "private-chat", hideWhenOff: true, liveBadge: "New" },
       { to: "/contact", label: "Contact us", desc: "We reply fast", icon: Mail },
     ],
   },
