@@ -21,7 +21,8 @@ import ContactAdmin from "@/components/ContactAdmin";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useBrandLogo } from "@/lib/themeSettings";
 import { cn } from "@/lib/utils";
-import { EVERYTHING, type NavItem } from "@/lib/navItems";
+import { type NavItem } from "@/lib/navItems";
+import { useEverything, useFeature } from "@/hooks/useFeature";
 import EverythingMenu from "@/components/EverythingMenu";
 
 type Item = NavItem;
@@ -34,6 +35,7 @@ const PRIMARY: Item[] = [
 ];
 
 function EverythingGrid({ onPick }: { onPick?: () => void }) {
+  const EVERYTHING = useEverything();
   return (
     <div className="grid gap-5 sm:grid-cols-3">
       {EVERYTHING.map((g) => (
@@ -90,6 +92,7 @@ function MobileDock() {
 }
 
 const Navbar = () => {
+  const resumeFeat = useFeature("resume-builder");
   const { user, isAdmin, isSubadmin, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -169,7 +172,7 @@ const Navbar = () => {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => navigate("/profile")}><User className="mr-2 h-4 w-4" /> Profile</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate("/my-applications")}><BookmarkCheck className="mr-2 h-4 w-4" /> My applications</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate("/resume-builder")}><FileText className="mr-2 h-4 w-4" /> Resume builder</DropdownMenuItem>
+                  {resumeFeat.on && <DropdownMenuItem onClick={() => navigate("/resume-builder")}><FileText className="mr-2 h-4 w-4" /> Resume builder</DropdownMenuItem>}
                   <DropdownMenuItem onClick={() => navigate("/saved-jobs")}><FileText className="mr-2 h-4 w-4" /> Saved jobs</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate("/job-alerts")}><BellRing className="mr-2 h-4 w-4" /> Job alerts</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate("/admin/concepts")}>

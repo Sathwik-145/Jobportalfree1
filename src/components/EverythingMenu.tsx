@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "@/lib/router-compat";
 import { ArrowRight, ChevronDown, LayoutGrid, Sparkles, Zap } from "lucide-react";
-import { EVERYTHING } from "@/lib/navItems";
+import { useEverything } from "@/hooks/useFeature";
 import { cn } from "@/lib/utils";
 
 /** Desktop "Everything" menu: opens as soon as the pointer rests on it, closes shortly after it leaves. */
 export default function EverythingMenu() {
+  const EVERYTHING = useEverything();
   const [open, setOpen] = useState(false);
   const [round, setRound] = useState(0);
   const timer = useRef<number | undefined>(undefined);

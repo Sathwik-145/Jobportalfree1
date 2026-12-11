@@ -7,6 +7,7 @@ import { Tables } from "@/integrations/supabase/types";
 import { formatDistanceToNow } from "date-fns";
 import { getJobSkills } from "@/lib/jobFallback";
 import MatchRing from "@/components/MatchRing";
+import { useFeature } from "@/hooks/useFeature";
 import type { MatchResult } from "@/lib/jobMatch";
 
 interface JobCardProps {
@@ -20,6 +21,8 @@ interface JobCardProps {
 }
 
 const JobCard = ({ job, isSaved = false, onToggleSave, showActions = true, match = null, compareSelected = false, onToggleCompare }: JobCardProps) => {
+  const matchFeat = useFeature("job-match");
+  const compareFeat = useFeature("job-compare");
   const navigate = useNavigate();
   const isNew = Date.now() - +new Date(job.created_at) < 3 * 864e5;
   const daysLeft = job.deadline ? Math.ceil((+new Date(job.deadline) - Date.now()) / 864e5) : null;
@@ -100,8 +103,8 @@ const JobCard = ({ job, isSaved = false, onToggleSave, showActions = true, match
           </div>
           {showActions && (
             <div className="flex flex-col items-center gap-1">
-              {match && <MatchRing score={match.score} />}
-              {onToggleCompare && (
+              {match && matchFeat.on && <MatchRing score={match.score} />}
+              {onToggleCompare && compareFeat.on && (
                 <Button type="button" variant={compareSelected ? "default" : "ghost"} size="icon" className="h-8 w-8" title={compareSelected ? "Remove from compare" : "Add to compare"} aria-pressed={compareSelected}
                   onClick={(e) => { e.stopPropagation(); onToggleCompare(); }}>
                   <Scale className="h-4 w-4" />

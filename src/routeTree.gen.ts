@@ -42,6 +42,7 @@ import { Route as AdminBackupRouteImport } from './routes/admin.backup'
 import { Route as AdminBulkImportRouteImport } from './routes/admin.bulk-import'
 import { Route as AdminConceptsRouteImport } from './routes/admin.concepts'
 import { Route as AdminControlsRouteImport } from './routes/admin.controls'
+import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
 import { Route as AdminFestivalMailsRouteImport } from './routes/admin.festival-mails'
 import { Route as AdminFestivalsRouteImport } from './routes/admin.festivals'
 import { Route as AdminFindJobsRouteImport } from './routes/admin.find-jobs'
@@ -103,6 +104,7 @@ import { Route as ApiPublicExtensionRequestMailRouteImport } from './routes/api/
 import { Route as ApiPublicFindJobsRouteImport } from './routes/api/public/find-jobs'
 import { Route as ApiPublicJobAlertsRouteImport } from './routes/api/public/job-alerts'
 import { Route as ApiPublicMailCheckRouteImport } from './routes/api/public/mail-check'
+import { Route as ApiPublicMockInterviewRouteImport } from './routes/api/public/mock-interview'
 import { Route as ApiPublicNotifyAdminRouteImport } from './routes/api/public/notify-admin'
 import { Route as ApiPublicPortalMailRouteImport } from './routes/api/public/portal-mail'
 import { Route as ApiPublicQueueResultRouteImport } from './routes/api/public/queue-result'
@@ -276,6 +278,11 @@ const AdminConceptsRoute = AdminConceptsRouteImport.update({
 const AdminControlsRoute = AdminControlsRouteImport.update({
   id: '/controls',
   path: '/controls',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminFeaturesRoute = AdminFeaturesRouteImport.update({
+  id: '/features',
+  path: '/features',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminFestivalMailsRoute = AdminFestivalMailsRouteImport.update({
@@ -589,6 +596,11 @@ const ApiPublicMailCheckRoute = ApiPublicMailCheckRouteImport.update({
   path: '/api/public/mail-check',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMockInterviewRoute = ApiPublicMockInterviewRouteImport.update({
+  id: '/api/public/mock-interview',
+  path: '/api/public/mock-interview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicNotifyAdminRoute = ApiPublicNotifyAdminRouteImport.update({
   id: '/api/public/notify-admin',
   path: '/api/public/notify-admin',
@@ -673,6 +685,7 @@ export interface FileRoutesByFullPath {
   '/admin/bulk-import': typeof AdminBulkImportRoute
   '/admin/concepts': typeof AdminConceptsRoute
   '/admin/controls': typeof AdminControlsRoute
+  '/admin/features': typeof AdminFeaturesRoute
   '/admin/festival-mails': typeof AdminFestivalMailsRoute
   '/admin/festivals': typeof AdminFestivalsRoute
   '/admin/find-jobs': typeof AdminFindJobsRoute
@@ -734,6 +747,7 @@ export interface FileRoutesByFullPath {
   '/api/public/find-jobs': typeof ApiPublicFindJobsRoute
   '/api/public/job-alerts': typeof ApiPublicJobAlertsRoute
   '/api/public/mail-check': typeof ApiPublicMailCheckRoute
+  '/api/public/mock-interview': typeof ApiPublicMockInterviewRoute
   '/api/public/notify-admin': typeof ApiPublicNotifyAdminRoute
   '/api/public/portal-mail': typeof ApiPublicPortalMailRoute
   '/api/public/queue-result': typeof ApiPublicQueueResultRoute
@@ -778,6 +792,7 @@ export interface FileRoutesByTo {
   '/admin/bulk-import': typeof AdminBulkImportRoute
   '/admin/concepts': typeof AdminConceptsRoute
   '/admin/controls': typeof AdminControlsRoute
+  '/admin/features': typeof AdminFeaturesRoute
   '/admin/festival-mails': typeof AdminFestivalMailsRoute
   '/admin/festivals': typeof AdminFestivalsRoute
   '/admin/find-jobs': typeof AdminFindJobsRoute
@@ -839,6 +854,7 @@ export interface FileRoutesByTo {
   '/api/public/find-jobs': typeof ApiPublicFindJobsRoute
   '/api/public/job-alerts': typeof ApiPublicJobAlertsRoute
   '/api/public/mail-check': typeof ApiPublicMailCheckRoute
+  '/api/public/mock-interview': typeof ApiPublicMockInterviewRoute
   '/api/public/notify-admin': typeof ApiPublicNotifyAdminRoute
   '/api/public/portal-mail': typeof ApiPublicPortalMailRoute
   '/api/public/queue-result': typeof ApiPublicQueueResultRoute
@@ -884,6 +900,7 @@ export interface FileRoutesById {
   '/admin/bulk-import': typeof AdminBulkImportRoute
   '/admin/concepts': typeof AdminConceptsRoute
   '/admin/controls': typeof AdminControlsRoute
+  '/admin/features': typeof AdminFeaturesRoute
   '/admin/festival-mails': typeof AdminFestivalMailsRoute
   '/admin/festivals': typeof AdminFestivalsRoute
   '/admin/find-jobs': typeof AdminFindJobsRoute
@@ -945,6 +962,7 @@ export interface FileRoutesById {
   '/api/public/find-jobs': typeof ApiPublicFindJobsRoute
   '/api/public/job-alerts': typeof ApiPublicJobAlertsRoute
   '/api/public/mail-check': typeof ApiPublicMailCheckRoute
+  '/api/public/mock-interview': typeof ApiPublicMockInterviewRoute
   '/api/public/notify-admin': typeof ApiPublicNotifyAdminRoute
   '/api/public/portal-mail': typeof ApiPublicPortalMailRoute
   '/api/public/queue-result': typeof ApiPublicQueueResultRoute
@@ -991,6 +1009,7 @@ export interface FileRouteTypes {
     | '/admin/bulk-import'
     | '/admin/concepts'
     | '/admin/controls'
+    | '/admin/features'
     | '/admin/festival-mails'
     | '/admin/festivals'
     | '/admin/find-jobs'
@@ -1052,6 +1071,7 @@ export interface FileRouteTypes {
     | '/api/public/find-jobs'
     | '/api/public/job-alerts'
     | '/api/public/mail-check'
+    | '/api/public/mock-interview'
     | '/api/public/notify-admin'
     | '/api/public/portal-mail'
     | '/api/public/queue-result'
@@ -1096,6 +1116,7 @@ export interface FileRouteTypes {
     | '/admin/bulk-import'
     | '/admin/concepts'
     | '/admin/controls'
+    | '/admin/features'
     | '/admin/festival-mails'
     | '/admin/festivals'
     | '/admin/find-jobs'
@@ -1157,6 +1178,7 @@ export interface FileRouteTypes {
     | '/api/public/find-jobs'
     | '/api/public/job-alerts'
     | '/api/public/mail-check'
+    | '/api/public/mock-interview'
     | '/api/public/notify-admin'
     | '/api/public/portal-mail'
     | '/api/public/queue-result'
@@ -1201,6 +1223,7 @@ export interface FileRouteTypes {
     | '/admin/bulk-import'
     | '/admin/concepts'
     | '/admin/controls'
+    | '/admin/features'
     | '/admin/festival-mails'
     | '/admin/festivals'
     | '/admin/find-jobs'
@@ -1262,6 +1285,7 @@ export interface FileRouteTypes {
     | '/api/public/find-jobs'
     | '/api/public/job-alerts'
     | '/api/public/mail-check'
+    | '/api/public/mock-interview'
     | '/api/public/notify-admin'
     | '/api/public/portal-mail'
     | '/api/public/queue-result'
@@ -1341,6 +1365,7 @@ export interface RootRouteChildren {
   ApiPublicFindJobsRoute: typeof ApiPublicFindJobsRoute
   ApiPublicJobAlertsRoute: typeof ApiPublicJobAlertsRoute
   ApiPublicMailCheckRoute: typeof ApiPublicMailCheckRoute
+  ApiPublicMockInterviewRoute: typeof ApiPublicMockInterviewRoute
   ApiPublicNotifyAdminRoute: typeof ApiPublicNotifyAdminRoute
   ApiPublicPortalMailRoute: typeof ApiPublicPortalMailRoute
   ApiPublicQueueResultRoute: typeof ApiPublicQueueResultRoute
@@ -1583,6 +1608,13 @@ declare module '@tanstack/react-router' {
       path: '/controls'
       fullPath: '/admin/controls'
       preLoaderRoute: typeof AdminControlsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/features': {
+      id: '/admin/features'
+      path: '/features'
+      fullPath: '/admin/features'
+      preLoaderRoute: typeof AdminFeaturesRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/festival-mails': {
@@ -2012,6 +2044,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMailCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/mock-interview': {
+      id: '/api/public/mock-interview'
+      path: '/api/public/mock-interview'
+      fullPath: '/api/public/mock-interview'
+      preLoaderRoute: typeof ApiPublicMockInterviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/notify-admin': {
       id: '/api/public/notify-admin'
       path: '/api/public/notify-admin'
@@ -2086,6 +2125,7 @@ interface AdminRouteChildren {
   AdminBulkImportRoute: typeof AdminBulkImportRoute
   AdminConceptsRoute: typeof AdminConceptsRoute
   AdminControlsRoute: typeof AdminControlsRoute
+  AdminFeaturesRoute: typeof AdminFeaturesRoute
   AdminFestivalMailsRoute: typeof AdminFestivalMailsRoute
   AdminFestivalsRoute: typeof AdminFestivalsRoute
   AdminFindJobsRoute: typeof AdminFindJobsRoute
@@ -2116,6 +2156,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminBulkImportRoute: AdminBulkImportRoute,
   AdminConceptsRoute: AdminConceptsRoute,
   AdminControlsRoute: AdminControlsRoute,
+  AdminFeaturesRoute: AdminFeaturesRoute,
   AdminFestivalMailsRoute: AdminFestivalMailsRoute,
   AdminFestivalsRoute: AdminFestivalsRoute,
   AdminFindJobsRoute: AdminFindJobsRoute,
@@ -2208,6 +2249,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicFindJobsRoute: ApiPublicFindJobsRoute,
   ApiPublicJobAlertsRoute: ApiPublicJobAlertsRoute,
   ApiPublicMailCheckRoute: ApiPublicMailCheckRoute,
+  ApiPublicMockInterviewRoute: ApiPublicMockInterviewRoute,
   ApiPublicNotifyAdminRoute: ApiPublicNotifyAdminRoute,
   ApiPublicPortalMailRoute: ApiPublicPortalMailRoute,
   ApiPublicQueueResultRoute: ApiPublicQueueResultRoute,

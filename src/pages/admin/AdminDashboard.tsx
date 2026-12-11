@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Rocket, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Link, Outlet, useLocation } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -126,6 +126,7 @@ const AdminDashboard = () => {
     { group: "Messages & mail", to: "/admin/messages", label: "Messages", icon: MessageCircle, perm: "can_view_messages" },
     { group: "Messages & mail", to: "/admin/mail", label: "Send Mail", icon: Mail, perm: null, adminOnly: true },
     { group: "Messages & mail", to: "/admin/festival-mails", label: "Festival Mails", icon: Mail, perm: null, adminOnly: true },
+    { group: "Website", to: "/admin/features", label: "Feature releases", icon: Rocket, perm: null, adminOnly: true },
     { group: "Website", to: "/admin/landing", label: "Landing Page", icon: LayoutDashboard, perm: null, adminOnly: true },
     { group: "Website", to: "/admin/theme", label: "Theme", icon: Palette, perm: null, adminOnly: true },
     { group: "Website", to: "/admin/festivals", label: "Festivals", icon: PartyPopper, perm: null, adminOnly: true },

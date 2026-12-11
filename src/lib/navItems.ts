@@ -3,7 +3,7 @@ import {
   Code2, MessagesSquare, Mail,
 } from "lucide-react";
 
-export type NavItem = { to: string; label: string; desc?: string; icon: typeof Briefcase; badge?: string };
+export type NavItem = { to: string; label: string; desc?: string; icon: typeof Briefcase; badge?: string; feature?: string; hideWhenOff?: boolean };
 
 /** Everything a student can use, grouped in one menu (desktop hover panel and phone sheet). */
 export const EVERYTHING: { group: string; blurb: string; items: NavItem[] }[] = [
@@ -23,10 +23,10 @@ export const EVERYTHING: { group: string; blurb: string; items: NavItem[] }[] = 
     items: [
       { to: "/assessments", label: "Skill assessments", desc: "Free timed practice tests", icon: ClipboardCheck },
       { to: "/interview-prep", label: "Interview prep", desc: "Questions & tips", icon: GraduationCap },
-      { to: "/mock-interviews", label: "Mock interviews", desc: "Practice live rounds", icon: Mic, badge: "Soon" },
+      { to: "/mock-interviews", label: "Mock interviews", desc: "Practice live rounds", icon: Mic, badge: "Soon", feature: "mock-interviews" },
       { to: "/admin/concepts", label: "Important concepts", desc: "Quick revision notes", icon: Lightbulb },
       { to: "/certifications", label: "Certifications", desc: "Free courses that count", icon: Award },
-      { to: "/resume-builder", label: "Resume builder", desc: "Build a PDF in minutes", icon: FileText, badge: "New" },
+      { to: "/resume-builder", label: "Resume builder", desc: "Build a PDF in minutes", icon: FileText, badge: "New", feature: "resume-builder", hideWhenOff: true },
       { to: "/resume-templates", label: "Resume templates", desc: "Ready to download", icon: FileText },
     ],
   },

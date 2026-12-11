@@ -1,5 +1,7 @@
 import { Link } from "@/lib/router-compat";
 import Navbar from "@/components/Navbar";
+import { useFeature } from "@/hooks/useFeature";
+import MockInterviewRoom from "@/pages/MockInterviewRoom";
 import Footer from "@/components/Footer";
 import { Mic, Video, Sparkles, MessageSquareText, BarChart3, GraduationCap, Bell } from "lucide-react";
 
@@ -10,7 +12,7 @@ const PLANNED = [
   { icon: BarChart3, title: "Track your progress", desc: "See how every attempt improves over time." },
 ];
 
-const MockInterviews = () => (
+const ComingSoon = () => (
   <div className="min-h-screen bg-background text-foreground">
     <Navbar />
     <main className="container max-w-5xl px-4 py-8 md:py-14">
@@ -51,5 +53,12 @@ const MockInterviews = () => (
     <Footer />
   </div>
 );
+
+const MockInterviews = () => {
+  const { on, ready, preview } = useFeature("mock-interviews");
+  if (!ready) return null;
+  if (!on) return <ComingSoon />;
+  return <>{preview && <div className="bg-amber-500 px-4 py-1.5 text-center text-xs font-semibold text-black">Preview — only admins can see this. Publish it in Admin → Feature releases.</div>}<MockInterviewRoom /></>;
+};
 
 export default MockInterviews;

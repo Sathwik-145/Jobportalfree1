@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@/lib/router-compat";
 import Navbar from "@/components/Navbar";
+import { useFeature } from "@/hooks/useFeature";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,7 +78,7 @@ function Preview({ data, template }: { data: ResumeData; template: TemplateId })
   );
 }
 
-const ResumeBuilder = () => {
+const ResumeBuilderInner = () => {
   const { user, profile } = useAuth();
   const { toast } = useToast();
   const [data, setData] = useState<ResumeData>(() => readLocal()?.data ?? emptyResume());
@@ -264,6 +265,18 @@ const ResumeBuilder = () => {
       <Footer />
     </div>
   );
+};
+
+const ResumeBuilder = () => {
+  const { on, ready, preview } = useFeature("resume-builder");
+  if (!ready) return null;
+  if (!on) return (
+    <div className="min-h-screen bg-background text-foreground"><Navbar />
+      <main className="container max-w-2xl px-4 py-20 text-center"><h1 className="font-display text-2xl font-bold">Resume builder isn't available right now</h1>
+        <p className="mt-3 text-muted-foreground">You can still download ready-made templates.</p>
+        <Link to="/resume-templates" className="btn-pill btn-pill-accent mt-6 inline-flex h-11 text-sm">Resume templates</Link></main><Footer /></div>
+  );
+  return <>{preview && <div className="bg-amber-500 px-4 py-1.5 text-center text-xs font-semibold text-black">Preview — only admins can see this. Publish it in Admin → Feature releases.</div>}<ResumeBuilderInner /></>;
 };
 
 export default ResumeBuilder;

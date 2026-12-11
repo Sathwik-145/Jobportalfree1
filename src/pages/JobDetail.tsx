@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useFeature } from "@/hooks/useFeature";
 import { useParams, useNavigate, Link } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -24,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { notifyAdmin } from '@/lib/notifyAdmin';
 
 const JobDetail = () => {
+  const kit = useFeature("job-interview-kit");
   const { id } = useParams<{ id: string }>();
   const [job, setJob] = useState<Tables<"jobs"> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -177,6 +179,7 @@ const JobDetail = () => {
               {/* Apply button - full width on mobile */}
               <div className="flex flex-col sm:flex-row gap-2 mt-4">
                 <SocialShare title={job.title || "Job Opportunity"} />
+                {kit.on && <Link to={`/mock-interviews?role=${encodeURIComponent(job.title || "")}`} className="w-full sm:w-auto"><Button variant="outline" className="w-full sm:w-auto gap-1">Practise for this job{kit.preview && " (preview)"}</Button></Link>}
                 {job.source_url ? (
                   <a href={job.source_url} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto">
                     <Button className="w-full sm:w-auto gap-1">

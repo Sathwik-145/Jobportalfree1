@@ -11,6 +11,7 @@ import RecipientGroups from "@/exam/components/RecipientGroups";
 import type { MailAttachment } from "@/exam/lib/mailAttachments";
 import MailTemplateEditor, { AiTemplateButton } from "@/exam/components/MailTemplateEditor";
 import { fetchKey, saveKey } from "@/exam/lib/codexamSettings";
+import { mergeDefaultTemplates } from "@/exam/lib/mailTemplates";
 
 const BUILTIN = [
   { id: "welcome-image", name: "Welcome (with picture)", subject: "Welcome to JobPortalFree, {{name}}!", body: "[image={{siteUrl}}/email/logo.png]Logo[/image]\n\n[image={{siteUrl}}/email/welcome.jpg]Welcome[/image]\n\nHi {{name}},\n\n**Welcome to JobPortalFree!**\n\n- Browse fresh jobs every day\n- Take free assessments and earn certificates\n\n[button={{siteUrl}}/jobs]Explore jobs[/button]\n\nThanks,\nThe Job Portal team" },
@@ -23,7 +24,7 @@ const BUILTIN = [
 
 type Person = { name: string; email: string };
 type Sched = { id: string; enabled: boolean; frequency: "once" | "daily" | "range"; date?: string; rangeFrom?: string; rangeTo?: string; time: string; subject: string; body: string; recipients: Person[]; tzOffsetMinutes: number; lastRunInfo?: string; label: string; senderName?: string; attachments?: MailAttachment[] };
-type Tpl = { id: string; name: string; subject: string; body: string; custom?: boolean };
+type Tpl = { id: string; name: string; subject: string; body: string; custom?: boolean; from?: "codexam" };
 
 export default function AdminMail() {
   const { toast } = useToast();
@@ -33,7 +34,9 @@ export default function AdminMail() {
   const [custom, setCustom] = useState("");
   const [q, setQ] = useState("");
   const [customTpls, setCustomTpls] = useState<Tpl[]>([]);
-  const TEMPLATES: Tpl[] = [...BUILTIN, ...customTpls];
+  const [examTpls, setExamTpls] = useState<Tpl[]>([]);
+  // Templates made in CodeXam (exam portal) are shared here too, so one set of designs works in both places.
+  const TEMPLATES: Tpl[] = [...BUILTIN, ...customTpls, ...examTpls];
   const [tplId, setTplId] = useState(BUILTIN[0].id);
   const [subject, setSubject] = useState(BUILTIN[0].subject);
   const [body, setBody] = useState(BUILTIN[0].body);
@@ -53,6 +56,7 @@ export default function AdminMail() {
       setPeople((data || []).filter((p: any) => p.email).map((p: any) => ({ name: p.full_name || "", email: p.email }))));
     fetchKey<Sched[]>("portal_mail_schedules", []).then(setSchedules);
     fetchKey<Tpl[]>("portal_mail_templates", []).then((t) => setCustomTpls(Array.isArray(t) ? t : []));
+    fetchKey<any>("general", {}).then((g) => setExamTpls(mergeDefaultTemplates(g?.templates).map((t: any) => ({ id: `cx_${t.id}`, name: t.name, subject: t.subject, body: t.body, from: "codexam" as const }))));
     fetchKey<string>("portal_sender_name", "").then((n) => n && setSenderName(n));
   }, []);
 
@@ -122,9 +126,10 @@ export default function AdminMail() {
         </div>
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2"><Label>Template</Label><div className="flex flex-wrap gap-2"><AiTemplateButton purpose="job portal announcement" variables="{{name}}" onCreate={(tpl) => { const t: Tpl = { id: `t_${Date.now()}`, name: tpl.name.slice(0, 60), subject: tpl.subject, body: tpl.body, custom: true }; const next = [...customTpls, t]; setCustomTpls(next); setTplId(t.id); setSubject(t.subject); setBody(t.body); void saveKey("portal_mail_templates", next); }} /><Button size="sm" variant="outline" className="gap-1" onClick={saveTemplate}><Save className="w-4 h-4" /> Save as template</Button></div></div>
-          <div className="flex flex-wrap gap-2">
-            {TEMPLATES.map((t) => <span key={t.id} className="inline-flex items-center"><Button size="sm" variant={tplId === t.id ? "default" : "outline"} onClick={() => pickTpl(t.id)}>{t.name}</Button>{t.custom && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Delete ${t.name}`} onClick={() => deleteTemplate(t.id)}><Trash2 className="w-3.5 h-3.5 text-destructive" /></Button>}</span>)}
-          </div>
+          {([["Job portal", TEMPLATES.filter(t => !t.custom && !t.from)], ["Your saved templates", TEMPLATES.filter(t => t.custom)], ["From CodeXam (exam portal)", TEMPLATES.filter(t => t.from)]] as [string, Tpl[]][]).filter(([, l]) => l.length).map(([label, list]) => (
+            <div key={label} className="mb-3"><p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+              <div className="flex flex-wrap gap-2">{list.map((t) => <span key={t.id} className="inline-flex items-center"><Button size="sm" variant={tplId === t.id ? "default" : "outline"} onClick={() => pickTpl(t.id)}>{t.name}</Button>{t.custom && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Delete ${t.name}`} onClick={() => deleteTemplate(t.id)}><Trash2 className="w-3.5 h-3.5 text-destructive" /></Button>}</span>)}</div></div>
+          ))}
           <p className="text-xs text-muted-foreground mt-2">Use {"{{name}}"} for the person's name. Fill in placeholders like {"{{jobTitle}}"} directly in the text.</p>
         </div>
         <div><Label>Subject</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
