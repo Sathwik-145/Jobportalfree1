@@ -3,12 +3,14 @@ import { supabase } from "@/lib/db-client";
 import { X } from "lucide-react";
 import { countdownHeadlines, useFestival } from "@/lib/festivals";
 import { useFeature } from "@/hooks/useFeature";
+import { colorStyle, useBannerStyles } from "@/lib/bannerStyles";
 
 const HeadlineTicker = () => {
   const [headlines, setHeadlines] = useState<{ id: string; text: string }[]>([]);
   const [dismissed, setDismissed] = useState(false);
   const { settings } = useFestival();
   const feat = useFeature("festival-countdown");
+  const styles = useBannerStyles();
   const countdown = feat.on ? countdownHeadlines(settings).map((t) => (feat.preview ? `${t} (preview)` : t)) : [];
 
   useEffect(() => {
@@ -25,16 +27,22 @@ const HeadlineTicker = () => {
 
   if (dismissed || (headlines.length === 0 && countdown.length === 0)) return null;
 
-  const tickerText = [...countdown, ...headlines.map((h) => h.text)].join("   •   ");
+  const items = [
+    ...countdown.map((text, i) => ({ key: `c${i}`, text, color: styles["headline-countdown"]?.color })),
+    ...headlines.map((h) => ({ key: h.id, text: h.text, color: styles[`headline-${h.id}`]?.color })),
+  ];
+  const run = (suffix: string) => items.map((it) => {
+    const cs = colorStyle(it.color);
+    return cs ? <span key={it.key + suffix} className="mx-3 inline-block rounded-full px-3 py-0.5 text-sm font-semibold shadow-sm" style={cs}>{it.text}</span>
+      : <span key={it.key + suffix} className="mx-3 inline-block text-sm font-medium">{it.text}</span>;
+  });
 
   return (
     <div className="relative bg-gradient-to-r from-primary via-primary to-accent text-primary-foreground overflow-hidden group shadow-sm">
       <div className="flex items-center h-8">
         <div className="flex-1 overflow-hidden">
           <div className="animate-marquee group-hover:[animation-play-state:paused] whitespace-nowrap inline-block">
-            <span className="text-sm font-medium px-4">
-              {tickerText}   •   {tickerText}
-            </span>
+            <span className="px-4">{run("a")}{run("b")}</span>
           </div>
         </div>
         <button

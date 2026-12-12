@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import ColorPicker from "@/components/ColorPicker";
+import { saveBannerStyle, useBannerStyles } from "@/lib/bannerStyles";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -26,6 +28,11 @@ const ManageHeadlines = () => {
   const [newText, setNewText] = useState("");
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
+  const styles = useBannerStyles();
+  const setColor = async (id: string, color: string) => {
+    try { await saveBannerStyle(id, { color }); toast({ title: "Colour saved" }); }
+    catch (e) { toast({ title: "Could not save colour", description: (e as Error).message, variant: "destructive" }); }
+  };
 
   useEffect(() => { fetchHeadlines(); }, []);
 
@@ -76,14 +83,21 @@ const ManageHeadlines = () => {
           <PlusCircle className="w-4 h-4" /> Add
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground mb-4">Active headlines scroll below the navbar for all users.</p>
+      <p className="text-sm text-muted-foreground mb-4">Active headlines scroll below the navbar for all users. Pick a colour for each one; “Aa” keeps the plain look.</p>
 
+      <Card className="mb-3">
+        <CardContent className="p-4 flex flex-wrap items-center gap-3">
+          <p className="flex-1 min-w-[10rem] text-sm"><b>Festival countdown line</b> <span className="text-muted-foreground">(“Christmas is in 5 days”, set in Festivals)</span></p>
+          <ColorPicker value={styles["headline-countdown"]?.color} onChange={(c) => setColor("headline-countdown", c)} />
+        </CardContent>
+      </Card>
       <div className="space-y-3">
         {headlines.map((h) => (
           <Card key={h.id}>
-            <CardContent className="p-4 flex items-center gap-3">
+            <CardContent className="p-4 flex flex-wrap items-center gap-3">
               <Switch checked={h.is_active} onCheckedChange={() => handleToggle(h)} />
-              <p className="flex-1 text-sm truncate">{h.text}</p>
+              <p className="flex-1 min-w-[10rem] text-sm truncate">{h.text}</p>
+              <ColorPicker value={styles[`headline-${h.id}`]?.color} onChange={(c) => setColor(`headline-${h.id}`, c)} />
               <div className="flex items-center gap-1 shrink-0">
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditItem(h); setEditText(h.text); }}>
                   <Pencil className="h-4 w-4" />
