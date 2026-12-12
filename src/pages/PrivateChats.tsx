@@ -55,9 +55,9 @@ export default function PrivateChats() {
     try { await setMember(slug, addEmail, addPw); toast.success("Saved. Send them the link and this password."); setMembers(await getMembers(slug)); setAddEmail(""); setAddPw(""); }
     catch (err: any) { toast.error(err.message); }
   };
-  const messageFor = (link: string, pw: string) => `Join my private chat\nLink: ${link}\nPassword: ${pw}\n(Open the link, enter your own email and this password.)`;
+  const messageFor = (link: string, pw: string) => `Join my private chat\nLink: ${link}\nPassword: ${pw}\n(Open the link, tap “Create login”, and use this chat password. You will choose your own password there.)`;
 
-  const shell = (children: React.ReactNode) => <div className="dark min-h-screen bg-background text-foreground"><Navbar /><main className="container max-w-3xl px-4 py-8">{children}</main><Footer /></div>;
+  const shell = (children: React.ReactNode) => <div className="min-h-screen bg-background text-foreground"><Navbar /><main className="container max-w-3xl px-4 py-8">{children}</main><Footer /></div>;
   if (!feat.ready) return null;
   if (!feat.on) return shell(<div className="surface p-8 text-center"><h1 className="font-display text-2xl font-bold">Private chat isn't available yet</h1><p className="mt-2 text-muted-foreground">Check back soon.</p></div>);
   if (!user) return shell(<div className="surface p-8 text-center"><h1 className="font-display text-2xl font-bold">Private chat</h1><p className="mt-2 text-muted-foreground">Sign in to create a chat.</p><Link to="/login" className="btn-pill btn-pill-accent mt-5 inline-flex h-11 text-sm">Sign in</Link></div>);
@@ -74,7 +74,7 @@ export default function PrivateChats() {
       <div>
         <label className="text-sm font-medium" htmlFor="chat-pw">Chat password</label>
         <Input id="chat-pw" required type="text" minLength={6} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="6 or more characters" autoComplete="off" className="mt-1.5" />
-        <p className="mt-1 text-xs text-muted-foreground">You send this password with the link. The other person does not need an account or a password of their own — they just enter their email and this password the first time.</p>
+        <p className="mt-1 text-xs text-muted-foreground">You send this password with the link. The other person does not need a website account. When they open the link they create their own login for this chat (name, email, this password, and a password of their own), and they are in.</p>
       </div>
       <div>
         <label className="text-sm font-medium" htmlFor="chat-only">Only allow these emails <span className="font-normal text-muted-foreground">(optional)</span></label>

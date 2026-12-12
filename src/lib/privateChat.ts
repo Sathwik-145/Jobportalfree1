@@ -10,6 +10,9 @@ const STATUS_TEXT: Record<string, string> = {
   not_found: "This chat link is not valid. Ask the sender for a new one.",
   wrong_password: "That email or password is not correct.",
   not_allowed: "This chat was not shared with that email address.",
+  removed: "You were removed from this chat.", wrong_chat_password: "The chat password from the sender is not correct.",
+  already_joined: "This email already has a login for this chat. Use “Sign in” instead.", bad_password: "Your own password must be 6 to 72 characters.",
+  bad_name: "Enter your name.", full: "This chat is full.",
   bad_message: "Write a message first (up to 2000 characters).",
   slow_down: "You are sending messages too fast. Wait a moment.",
 };
@@ -54,8 +57,22 @@ export async function setMember(slug: string, email: string, password: string) {
   if (error) throw new Error(createErrorText(error.message || ""));
 }
 export async function removeMember(slug: string, email: string) { const { error } = await rpc("chat_remove_member", { p_slug: slug, p_email: email }); if (error) throw new Error("Could not remove that person."); }
-export type AdminChat = { slug: string; created_at: string; creator_email: string | null; creator_name: string | null; members: string[]; messages: number; last_message_at: string | null };
+export type AdminPerson = { email: string; name: string | null; seconds: number; first_seen: string | null; last_seen: string | null; joined: boolean };
+export type AdminChat = { slug: string; created_at: string; creator_email: string | null; creator_name: string | null; people: AdminPerson[]; removed: string[]; messages: number; last_message_at: string | null };
 export async function adminListChats(): Promise<AdminChat[]> { const { data, error } = await rpc("chat_admin_list", {}); if (error) throw new Error(createErrorText(error.message || "")); return data || []; }
+/** "2h 05m", "14m", "35s" */
+export function formatDuration(seconds: number) {
+  const s = Math.max(0, Math.round(seconds || 0));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+/** New person creates their own login for the chat. */
+export async function joinChat(c: { slug: string; chatPassword: string; email: string; name: string; ownPassword: string }): Promise<string> {
+  const { data, error } = await rpc("chat_join", { p_slug: c.slug, p_chat_password: c.chatPassword, p_email: c.email, p_name: c.name, p_own_password: c.ownPassword });
+  return error ? "error" : (data?.status as string);
+}
 export async function openChat(c: Pick<ChatCreds, "slug" | "password" | "email">): Promise<{ status: string; title?: string }> {
   const { data, error } = await rpc("chat_open", { p_slug: c.slug, p_password: c.password, p_email: c.email });
   if (error) return { status: "error" };

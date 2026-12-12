@@ -645,3 +645,16 @@ main > *:nth-child(2) { animation-delay: .05s; } main > *:nth-child(3) { animati
 h1.font-display { text-wrap: balance; }
 ::placeholder { opacity: .65; }
 @media (prefers-reduced-motion: reduce) { main > *, .page-enter { animation: none; } }
+
+/* ---- Private chat: always dark, soft aurora ---- */
+.chat-aurora { background:
+  radial-gradient(42rem 28rem at 12% -10%, hsl(262 83% 58% / .32), transparent 60%),
+  radial-gradient(38rem 26rem at 105% 8%, hsl(190 90% 45% / .22), transparent 60%),
+  radial-gradient(36rem 24rem at 50% 115%, hsl(330 80% 55% / .16), transparent 60%),
+  hsl(232 30% 7%); }
+.chat-glass { background: hsl(232 28% 12% / .72); border: 1px solid hsl(0 0% 100% / .08); backdrop-filter: blur(18px); box-shadow: 0 30px 60px -30px hsl(0 0% 0% / .7); }
+.chat-bubble-me { background: linear-gradient(135deg, hsl(262 83% 60%), hsl(228 85% 58%)); color: #fff; box-shadow: 0 8px 22px -12px hsl(262 83% 60% / .8); }
+.chat-bubble-them { background: hsl(232 24% 17%); border: 1px solid hsl(0 0% 100% / .06); }
+@keyframes chat-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+.chat-pop { animation: chat-pop .22s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .chat-pop { animation: none; } }

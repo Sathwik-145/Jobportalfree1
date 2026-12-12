@@ -466,11 +466,22 @@ CREATE TABLE IF NOT EXISTS public.private_chats (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.private_chats ALTER COLUMN password_hash DROP NOT NULL;
+ALTER TABLE public.private_chats ADD COLUMN IF NOT EXISTS blocked_emails text[] NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS public.private_chat_members (
   chat_id uuid NOT NULL REFERENCES public.private_chats(id) ON DELETE CASCADE,
   email text NOT NULL,
   password_hash text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (chat_id, email)
+);
+ALTER TABLE public.private_chat_members ADD COLUMN IF NOT EXISTS name text;
+-- Time spent: every few seconds the open chat page checks in; those seconds are added up per person.
+CREATE TABLE IF NOT EXISTS public.private_chat_activity (
+  chat_id uuid NOT NULL REFERENCES public.private_chats(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  seconds integer NOT NULL DEFAULT 0,
+  first_seen timestamptz NOT NULL DEFAULT now(),
+  last_seen timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (chat_id, email)
 );
 CREATE TABLE IF NOT EXISTS public.private_chat_messages (
@@ -487,11 +498,12 @@ CREATE INDEX IF NOT EXISTS private_chat_attempts_idx ON public.private_chat_atte
 
 ALTER TABLE public.private_chats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.private_chat_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.private_chat_activity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.private_chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.private_chat_attempts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.private_chats, public.private_chat_members, public.private_chat_messages, public.private_chat_attempts FROM anon, authenticated;
+REVOKE ALL ON public.private_chats, public.private_chat_activity, public.private_chat_members, public.private_chat_messages, public.private_chat_attempts FROM anon, authenticated;
 GRANT SELECT (id, slug, title, creator_id, created_at), DELETE ON public.private_chats TO authenticated;
-GRANT ALL ON public.private_chats, public.private_chat_members, public.private_chat_messages, public.private_chat_attempts TO service_role;
+GRANT ALL ON public.private_chats, public.private_chat_activity, public.private_chat_members, public.private_chat_messages, public.private_chat_attempts TO service_role;
 DROP POLICY IF EXISTS "creator reads own chats" ON public.private_chats;
 CREATE POLICY "creator reads own chats" ON public.private_chats FOR SELECT TO authenticated USING (creator_id = auth.uid());
 DROP POLICY IF EXISTS "creator deletes own chats" ON public.private_chats;
@@ -537,6 +549,7 @@ BEGIN
     RETURN QUERY SELECT NULL::uuid, NULL::text, 'locked'; RETURN; END IF;
   SELECT * INTO c FROM public.private_chats WHERE slug = lower(p_slug);
   IF NOT FOUND THEN RETURN QUERY SELECT NULL::uuid, NULL::text, 'not_found'; RETURN; END IF;
+  IF v_email = ANY (c.blocked_emails) THEN RETURN QUERY SELECT NULL::uuid, NULL::text, 'removed'; RETURN; END IF;
   SELECT password_hash INTO v_hash FROM public.private_chat_members WHERE private_chat_members.chat_id = c.id AND email = v_email;
   IF v_hash IS NOT NULL THEN v_ok := (v_hash = crypt(coalesce(p_password, ''), v_hash));
   ELSIF c.password_hash IS NOT NULL AND (array_length(c.allowed_emails, 1) IS NULL OR v_email = ANY (c.allowed_emails)) THEN
@@ -565,6 +578,11 @@ DECLARE a record; v jsonb;
 BEGIN
   SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
   IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  INSERT INTO public.private_chat_activity (chat_id, email, seconds) VALUES (a.chat_id, lower(trim(p_email)), 0)
+  ON CONFLICT (chat_id, email) DO UPDATE SET
+    seconds = private_chat_activity.seconds + CASE WHEN now() - private_chat_activity.last_seen <= interval '20 seconds'
+      THEN LEAST(extract(epoch FROM now() - private_chat_activity.last_seen)::int, 20) ELSE 0 END,
+    last_seen = now();
   SELECT COALESCE(jsonb_agg(m ORDER BY m.id), '[]'::jsonb) INTO v FROM (
     SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at
     FROM public.private_chat_messages WHERE chat_id = a.chat_id AND id > COALESCE(p_after, 0) ORDER BY id DESC LIMIT 200) m;
@@ -603,6 +621,7 @@ BEGIN
   IF v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN RAISE EXCEPTION 'bad_email'; END IF;
   IF length(coalesce(p_password, '')) < 6 OR length(p_password) > 72 THEN RAISE EXCEPTION 'bad_password'; END IF;
   IF (SELECT count(*) FROM public.private_chat_members WHERE chat_id = c.id) >= 20 AND NOT EXISTS (SELECT 1 FROM public.private_chat_members WHERE chat_id = c.id AND email = v_email) THEN RAISE EXCEPTION 'bad_members'; END IF;
+  UPDATE public.private_chats SET blocked_emails = array_remove(blocked_emails, v_email) WHERE id = c.id;
   INSERT INTO public.private_chat_members (chat_id, email, password_hash) VALUES (c.id, v_email, crypt(p_password, gen_salt('bf')))
   ON CONFLICT (chat_id, email) DO UPDATE SET password_hash = excluded.password_hash;
   RETURN true;
@@ -613,11 +632,39 @@ DECLARE c public.private_chats;
 BEGIN
   SELECT * INTO c FROM public.private_chats WHERE slug = lower(p_slug);
   IF NOT FOUND OR auth.uid() IS NULL OR (c.creator_id <> auth.uid() AND NOT public.has_role(auth.uid(), 'admin')) THEN RAISE EXCEPTION 'not_allowed'; END IF;
+  -- Removing a person also blocks the email, so the shared password cannot bring them back.
   DELETE FROM public.private_chat_members WHERE chat_id = c.id AND email = lower(trim(p_email));
+  UPDATE public.private_chats SET blocked_emails = (SELECT COALESCE(array_agg(DISTINCT x), '{}') FROM unnest(blocked_emails || lower(trim(p_email))) x),
+    allowed_emails = array_remove(allowed_emails, lower(trim(p_email))) WHERE id = c.id;
   RETURN true;
 END $$;
 
--- Admin overview: who created each chat, when, who is in it. Message text is NOT included.
+-- A new person creates their own login for this chat: they need the chat password from the sender, then choose
+-- their own password. From then on only their own password works for their email.
+CREATE OR REPLACE FUNCTION public.chat_join(p_slug text, p_chat_password text, p_email text, p_name text, p_own_password text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE c public.private_chats; v_email text := lower(trim(coalesce(p_email, '')));
+BEGIN
+  IF NOT public.chat_feature_ok() THEN RETURN jsonb_build_object('status', 'not_available'); END IF;
+  IF v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN RETURN jsonb_build_object('status', 'bad_email'); END IF;
+  IF length(coalesce(p_own_password, '')) < 6 OR length(p_own_password) > 72 THEN RETURN jsonb_build_object('status', 'bad_password'); END IF;
+  IF length(trim(coalesce(p_name, ''))) < 1 THEN RETURN jsonb_build_object('status', 'bad_name'); END IF;
+  IF (SELECT count(*) FROM public.private_chat_attempts WHERE slug = lower(p_slug) AND at > now() - interval '10 minutes') >= 10 THEN
+    RETURN jsonb_build_object('status', 'locked'); END IF;
+  SELECT * INTO c FROM public.private_chats WHERE slug = lower(p_slug);
+  IF NOT FOUND THEN RETURN jsonb_build_object('status', 'not_found'); END IF;
+  IF v_email = ANY (c.blocked_emails) THEN RETURN jsonb_build_object('status', 'removed'); END IF;
+  IF EXISTS (SELECT 1 FROM public.private_chat_members WHERE chat_id = c.id AND email = v_email) THEN RETURN jsonb_build_object('status', 'already_joined'); END IF;
+  IF c.password_hash IS NULL OR c.password_hash <> crypt(coalesce(p_chat_password, ''), c.password_hash) THEN
+    INSERT INTO public.private_chat_attempts (slug) VALUES (lower(p_slug));
+    RETURN jsonb_build_object('status', 'wrong_chat_password'); END IF;
+  IF array_length(c.allowed_emails, 1) IS NOT NULL AND NOT (v_email = ANY (c.allowed_emails)) THEN RETURN jsonb_build_object('status', 'not_allowed'); END IF;
+  IF (SELECT count(*) FROM public.private_chat_members WHERE chat_id = c.id) >= 50 THEN RETURN jsonb_build_object('status', 'full'); END IF;
+  INSERT INTO public.private_chat_members (chat_id, email, password_hash, name) VALUES (c.id, v_email, crypt(p_own_password, gen_salt('bf')), left(trim(p_name), 40));
+  RETURN jsonb_build_object('status', 'ok');
+END $$;
+
+-- Admin overview: who created each chat, when, who is in it and how long each person has spent. No message text.
 CREATE OR REPLACE FUNCTION public.chat_admin_list() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
@@ -626,7 +673,14 @@ BEGIN
     SELECT c.slug, c.created_at,
       (SELECT p.email FROM public.profiles p WHERE p.user_id = c.creator_id LIMIT 1) AS creator_email,
       (SELECT p.full_name FROM public.profiles p WHERE p.user_id = c.creator_id LIMIT 1) AS creator_name,
-      (SELECT COALESCE(jsonb_agg(u.e), '[]'::jsonb) FROM (SELECT m.email AS e FROM public.private_chat_members m WHERE m.chat_id = c.id UNION SELECT unnest(c.allowed_emails)) u) AS members,
+      (SELECT COALESCE(jsonb_agg(jsonb_build_object('email', u.e,
+          'name', COALESCE((SELECT m.name FROM public.private_chat_members m WHERE m.chat_id = c.id AND m.email = u.e),
+                           (SELECT x.sender_name FROM public.private_chat_messages x WHERE x.chat_id = c.id AND x.sender_email = u.e ORDER BY x.id DESC LIMIT 1)),
+          'seconds', COALESCE(a.seconds, 0), 'first_seen', a.first_seen, 'last_seen', a.last_seen, 'joined', EXISTS (SELECT 1 FROM public.private_chat_members m WHERE m.chat_id = c.id AND m.email = u.e)) ORDER BY COALESCE(a.seconds, 0) DESC), '[]'::jsonb)
+         FROM (SELECT m.email AS e FROM public.private_chat_members m WHERE m.chat_id = c.id
+               UNION SELECT unnest(c.allowed_emails) UNION SELECT y.email FROM public.private_chat_activity y WHERE y.chat_id = c.id) u
+         LEFT JOIN public.private_chat_activity a ON a.chat_id = c.id AND a.email = u.e) AS people,
+      c.blocked_emails AS removed,
       (SELECT count(*) FROM public.private_chat_messages x WHERE x.chat_id = c.id) AS messages,
       (SELECT max(x.created_at) FROM public.private_chat_messages x WHERE x.chat_id = c.id) AS last_message_at
     FROM public.private_chats c) r), '[]'::jsonb);
@@ -634,8 +688,9 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.chat_feature_ok(), public.chat_create(text, text, text[]), public.chat_open(text, text, text),
   public.chat_messages(text, text, text, bigint), public.chat_send(text, text, text, text, text), public.chat_members(text),
-  public.chat_set_member(text, text, text), public.chat_remove_member(text, text), public.chat_admin_list() FROM PUBLIC;
+  public.chat_set_member(text, text, text), public.chat_remove_member(text, text), public.chat_admin_list(),
+  public.chat_join(text, text, text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.chat_feature_ok(), public.chat_open(text, text, text), public.chat_messages(text, text, text, bigint),
-  public.chat_send(text, text, text, text, text) TO anon, authenticated;
+  public.chat_send(text, text, text, text, text), public.chat_join(text, text, text, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.chat_create(text, text, text[]), public.chat_members(text), public.chat_set_member(text, text, text),
   public.chat_remove_member(text, text), public.chat_admin_list() TO authenticated;
