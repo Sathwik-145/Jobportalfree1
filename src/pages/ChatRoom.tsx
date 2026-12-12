@@ -63,7 +63,7 @@ export default function ChatRoom({ slug }: { slug: string }) {
     if (r.status === "ok" && r.messages?.length) { lastId.current = r.messages[r.messages.length - 1].id; setMessages((m) => [...m, ...r.messages!]); }
   };
 
-  const Shell = ({ children }: { children: React.ReactNode }) => <div className="flex min-h-[100dvh] items-center justify-center bg-muted/30 p-4">{children}</div>;
+  const Shell = ({ children }: { children: React.ReactNode }) => <div className="dark flex min-h-[100dvh] items-center justify-center bg-background p-4 text-foreground">{children}</div>;
   if (!creds) return (
     <Shell>
       <form onSubmit={(e) => { e.preventDefault(); enter({ slug, password, email: email.trim(), name: name.trim() }); }} className="surface w-full max-w-sm space-y-4 p-6">
@@ -78,7 +78,7 @@ export default function ChatRoom({ slug }: { slug: string }) {
     </Shell>
   );
   return (
-    <div className="mx-auto flex h-[100dvh] max-w-2xl flex-col bg-background sm:border-x">
+    <div className="dark bg-muted/20 text-foreground"><div className="mx-auto flex h-[100dvh] max-w-2xl flex-col bg-background sm:border-x">
       <header className="flex items-center gap-3 border-b px-4 py-3"><div className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><Lock className="h-4 w-4" /></div>
         <div className="min-w-0 flex-1"><h1 className="truncate font-display text-base font-bold">{title}</h1><p className="truncate text-xs text-muted-foreground">Signed in as {creds.email}</p></div>
         <Button variant="ghost" size="sm" onClick={() => { forget(slug); setCreds(null); setPassword(""); }}>Leave</Button></header>
@@ -95,6 +95,6 @@ export default function ChatRoom({ slug }: { slug: string }) {
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <Button type="submit" size="icon" aria-label="Send" disabled={!text.trim()}><Send className="h-4 w-4" /></Button>
       </form>
-    </div>
+    </div></div>
   );
 }

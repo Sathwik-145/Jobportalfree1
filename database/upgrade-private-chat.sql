@@ -49,7 +49,10 @@ BEGIN
   IF length(trim(coalesce(p_title, ''))) NOT BETWEEN 1 AND 80 THEN RAISE EXCEPTION 'bad_title'; END IF;
   IF length(coalesce(p_password, '')) < 6 OR length(p_password) > 72 THEN RAISE EXCEPTION 'bad_password'; END IF;
   IF (SELECT count(*) FROM public.private_chats WHERE creator_id = auth.uid()) >= 50 THEN RAISE EXCEPTION 'too_many'; END IF;
-  v_slug := substr(replace(gen_random_uuid()::text, '-', ''), 1, 14);
+  LOOP  -- short 8-character code; try again in the rare case it is taken
+    v_slug := substr(replace(gen_random_uuid()::text, '-', ''), 1, 8);
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM public.private_chats WHERE slug = v_slug);
+  END LOOP;
   INSERT INTO public.private_chats (slug, title, password_hash, allowed_emails, creator_id)
   VALUES (v_slug, trim(p_title), crypt(p_password, gen_salt('bf')),
           COALESCE((SELECT array_agg(DISTINCT lower(trim(e))) FROM unnest(p_allowed) e WHERE trim(e) <> ''), '{}'), auth.uid());

@@ -21,9 +21,16 @@ const CREATE_ERRORS: Record<string, string> = {
 };
 export function createErrorText(message: string) {
   const hit = Object.keys(CREATE_ERRORS).find((k) => message.includes(k));
-  return hit ? CREATE_ERRORS[hit] : "Could not create the chat. Please try again.";
+  if (hit) return CREATE_ERRORS[hit];
+  if (/could not find the function|schema cache|does not exist|PGRST202|42883|crypt|gen_salt/i.test(message))
+    return "The chat database script has not been run yet. In Supabase → SQL Editor, run database/upgrade-private-chat.sql once, then try again.";
+  if (/permission denied|42501|row-level security/i.test(message)) return "You do not have permission. Sign in again and try once more.";
+  return `Could not create the chat${message ? ` (${message.slice(0, 160)})` : ""}. Please try again.`;
 }
-export const chatLink = (slug: string, origin = typeof window !== "undefined" ? window.location.origin : "") => `${origin}/c/${slug}`;
+/** Optional own short domain: set VITE_CHAT_BASE_URL (for example https://chat.yourdomain.com) and links use it. */
+const customBase = () => ((import.meta as any).env?.VITE_CHAT_BASE_URL || "").toString().trim().replace(/\/+$/, "");
+export const chatLink = (slug: string, origin = customBase() || (typeof window !== "undefined" ? window.location.origin : "")) => `${origin}/c/${slug}`;
+export const shortLinkText = (url: string) => url.replace(/^https?:\/\//, "");
 export function parseEmails(text: string) {
   return Array.from(new Set(text.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))));
 }
