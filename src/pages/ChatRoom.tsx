@@ -128,21 +128,23 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
             <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3"><Avatar name={name} email={email} size={44} />
               <div className="min-w-0"><p className="truncate font-semibold">Welcome back{name ? `, ${name}` : ""}</p><p className="truncate text-xs text-muted-foreground">{email}</p></div></div>
           ) : (<>
-            {mode === "create" && <Input required maxLength={40} autoComplete="name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Your name" className="h-11 border-white/10 bg-white/5" />}
-            <Input type="email" required autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Your email" className="h-11 border-white/10 bg-white/5" />
+            {mode === "create" && <div><label htmlFor="cr-name" className="mb-1.5 block text-xs font-semibold text-muted-foreground">Your name</label><Input id="cr-name" required maxLength={40} autoComplete="name" placeholder="e.g. Priya" value={name} onChange={(e) => setName(e.target.value)} className="h-11 border-white/10 bg-white/5" /></div>}
+            <div><label htmlFor="cr-email" className="mb-1.5 block text-xs font-semibold text-muted-foreground">Your email</label><Input id="cr-email" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 border-white/10 bg-white/5" /></div>
           </>)}
 
           {mode === "create" && !remembered && (
-            <div className="space-y-2">
-              <Input type="password" required autoComplete="off" placeholder="Chat password (from the person who sent the link)" value={chatPassword} onChange={(e) => setChatPassword(e.target.value)} aria-label="Chat password from the sender" className="h-11 border-white/10 bg-white/5" />
-              <p className="text-xs text-muted-foreground">Now choose your own password. You will use it every time you come back.</p>
+            <div>
+              <label htmlFor="cr-chatpw" className="mb-1.5 block text-xs font-semibold text-muted-foreground">Chat password <span className="font-normal">— given to you by the person who sent the link</span></label>
+              <Input id="cr-chatpw" type="password" required autoComplete="off" placeholder="Chat password" value={chatPassword} onChange={(e) => setChatPassword(e.target.value)} className="h-11 border-white/10 bg-white/5" />
             </div>)}
 
+          <div>
+          <label htmlFor="cr-pw" className="mb-1.5 block text-xs font-semibold text-muted-foreground">{mode === "create" && !remembered ? <>Create your own password <span className="font-normal">— you will use this every time you come back</span></> : "Your password"}</label>
           <div className="relative">
-            <Input type={showPw ? "text" : "password"} required minLength={mode === "create" ? 6 : undefined} autoFocus={remembered} autoComplete={mode === "create" ? "new-password" : "current-password"}
-              placeholder={mode === "create" && !remembered ? "Create your own password (6+ characters)" : "Your password"} value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Your password" className="h-11 border-white/10 bg-white/5 pr-11" />
+            <Input id="cr-pw" type={showPw ? "text" : "password"} required minLength={mode === "create" ? 6 : undefined} autoFocus={remembered} autoComplete={mode === "create" ? "new-password" : "current-password"}
+              placeholder={mode === "create" && !remembered ? "6 or more characters" : "Your password"} value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 border-white/10 bg-white/5 pr-11" />
             <button type="button" aria-label={showPw ? "Hide password" : "Show password"} onClick={() => setShowPw((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white">{showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
-          </div>
+          </div></div>
 
           {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
           <Button type="submit" disabled={busy} className="h-11 w-full gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-95">

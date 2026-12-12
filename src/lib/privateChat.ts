@@ -4,7 +4,7 @@ export type ChatMessage = { id: number; name: string; email: string; body: strin
 export type ChatCreds = { slug: string; password: string; email: string; name: string };
 
 const STATUS_TEXT: Record<string, string> = {
-  not_available: "Private chat is not available yet.",
+  not_available: "Private chat is not switched on yet — the site owner still needs to publish it (Admin → Feature releases → Private chat).",
   bad_email: "Enter a valid email address.",
   locked: "Too many wrong passwords. Please wait 10 minutes and try again.",
   not_found: "This chat link is not valid. Ask the sender for a new one.",
