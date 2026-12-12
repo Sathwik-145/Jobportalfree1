@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import JobNotes from "@/components/JobNotes";
 import { addRecent } from "@/lib/recentJobs";
 import { useFeature } from "@/hooks/useFeature";
 import { useParams, useNavigate, Link } from '@/lib/router-compat';
@@ -273,6 +274,7 @@ const JobDetail = () => {
               );
             })()}
 
+            <JobNotes jobId={job.id} />
             <SimilarJobs job={job} />
 
             {job.scraped_content && (

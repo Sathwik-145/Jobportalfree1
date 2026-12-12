@@ -19,7 +19,6 @@ import { useState } from "react";
 import NotificationBell from "@/components/NotificationBell";
 import ContactAdmin from "@/components/ContactAdmin";
 import ThemeToggle from "@/components/ThemeToggle";
-import { UpcomingFestivalsChip } from "@/components/UpcomingFestivals";
 import { useBrandLogo } from "@/lib/themeSettings";
 import { cn } from "@/lib/utils";
 import { type NavItem } from "@/lib/navItems";
@@ -156,7 +155,6 @@ const Navbar = () => {
                 <ShieldCheck className="h-3.5 w-3.5" /> Admin
               </Link>
             )}
-            <UpcomingFestivalsChip className="hidden lg:inline-flex" />
             <ThemeToggle />
             {user && <ContactAdmin />}
             {user && <NotificationBell />}

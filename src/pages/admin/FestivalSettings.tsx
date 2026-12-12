@@ -5,14 +5,17 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { FESTIVALS, activeFestival, shownFestival, everydayOn, festivalAppearance, startFestival, festivalRange, festivalOverride, setFestivalRange, resetFestivalRange, loadFestivalSettings, saveFestivalSettings, DEFAULT_FESTIVAL_SETTINGS, type FestivalSettings as FS } from "@/lib/festivals";
-import { DAY_TEMPLATES } from "@/lib/festivals";
+import { DAY_TEMPLATES, countdownHeadlines, countdownWindow } from "@/lib/festivals";
+import { UpcomingFestivalsList } from "@/components/UpcomingFestivals";
+import { useFeature } from "@/hooks/useFeature";
 import FestivalArt from "@/components/FestivalArt";
 import { ARTWORK_DURATIONS, validArtworkDuration } from "@/lib/festivalArtwork";
-import { Play, Square, RotateCcw, Save } from "lucide-react";
+import { Play, Square, RotateCcw, Save, CalendarClock } from "lucide-react";
 
 export default function FestivalSettings() {
   const [s, setS] = useState<FS>(DEFAULT_FESTIVAL_SETTINGS);
   const [busy, setBusy] = useState(false);
+  const countdownFeat = useFeature("festival-countdown");
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
   useEffect(() => { loadFestivalSettings().then(setS); }, []);
@@ -40,6 +43,19 @@ export default function FestivalSettings() {
         <p className="text-sm opacity-90 mt-1">Showing now: <b>{now ? `${now.emoji} ${festivalAppearance(now, s).name}` : everydayOn(s) ? `Everyday look · ${DAY_TEMPLATES.find(t => t.id === s.dayTemplate)?.name}` : "plain site (nothing today)"}</b></p>
         <div className="flex flex-wrap gap-2 mt-4"><Button variant="secondary" disabled={busy || !s.enabled} onClick={() => save({ ...s, enabled: false })}><Square className="w-4 h-4 mr-2" />Stop all celebrations</Button><Button variant="secondary" disabled={busy} onClick={() => save({ ...s, enabled: true, force: '', dayOverFestival: false })}>Use calendar</Button></div>
       </div>
+
+      <Card><CardContent className="p-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+        <div><h2 className="mb-3 flex items-center gap-2 font-semibold"><CalendarClock className="h-4 w-4 text-primary" /> Upcoming festivals</h2><UpcomingFestivalsList settings={s} limit={6} /></div>
+        <div className="space-y-3">
+          <h2 className="font-semibold">Countdown headline</h2>
+          <p className="text-xs text-muted-foreground">A line like “🎄 Christmas in 5 days” appears in the top headline bar on its own before each festival, then the festival look takes over. You can switch it off any time.{!countdownFeat.live && " (Needs the “Festival countdown” feature to be published in Feature releases; admins see it as a preview.)"}</p>
+          <label className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm font-medium">Show countdown headline<Switch aria-label="Show countdown headline" checked={s.countdownBanner !== false} disabled={busy} onCheckedChange={(v) => save({ ...s, countdownBanner: v })} /></label>
+          <label className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm font-medium">Start showing it
+            <select aria-label="Days before a festival" disabled={busy || s.countdownBanner === false} className="h-9 rounded-md border bg-background px-2" value={countdownWindow(s)} onChange={(e) => save({ ...s, countdownDays: Number(e.target.value) })}>
+              {[1, 2, 3, 5, 7, 10, 14, 21].map((d) => <option key={d} value={d}>{d} day{d > 1 ? "s" : ""} before</option>)}</select></label>
+          <p className="text-xs text-muted-foreground">Preview now: {countdownHeadlines(s).length ? countdownHeadlines(s).join("  •  ") : "no festival is inside the window right now"}</p>
+        </div>
+      </CardContent></Card>
 
       <Card><CardContent className="p-5 grid gap-4 sm:grid-cols-3">
         {([["enabled", "Festival looks ON"], ["showColors", "Website colours"], ["showImages", "Landing page artwork"], ["showBanner", "Top greeting bar"], ["showParticles", "Animations, moving backgrounds & hover effects"], ["dayThemes", "Everyday background animation"], ["examPages", "Show on student exam pages (sign-in, dashboard & tests)"], ["examAdminPages", "Show on exam admin pages"]] as const).map(([k, label]) => (

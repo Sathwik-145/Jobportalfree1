@@ -59,6 +59,8 @@ export interface FestivalSettings {
   dayOverFestival?: boolean; // show the everyday look even while a festival is in its dates
   examPages?: boolean; // festival/everyday look on student exam pages (sign-in, dashboard, tests); off by default
   examAdminPages?: boolean; // festival/everyday look on CodeXam admin pages; on by default
+  countdownBanner?: boolean; // header headline "Diwali in 5 days" shown automatically before each festival (on unless switched off)
+  countdownDays?: number; // how many days before a festival the headline appears (default 5)
   custom: Record<string, { name?: string; greeting?: string; image?: string; colors?: [string, string, string]; artworkDuration?: ArtworkDuration }>;
 }
 export const DEFAULT_FESTIVAL_SETTINGS: FestivalSettings = { enabled: true, force: "", disabled: [], overrides: {}, showBanner: true, showParticles: true, showColors: true, showImages: true, artworkDuration: 5, dayThemes: false, dayTemplate: "stars", examPages: false, examAdminPages: true, custom: {} };
@@ -217,3 +219,14 @@ export function upcomingFestivals(s: FestivalSettings, today = new Date(), limit
   return out.sort((a, b) => a.days - b.days).slice(0, limit);
 }
 export const daysLabel = (d: number) => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
+
+export const COUNTDOWN_DEFAULT_DAYS = 5;
+export const countdownOn = (s: FestivalSettings) => s.enabled && s.countdownBanner !== false;
+export const countdownWindow = (s: FestivalSettings) => Math.min(30, Math.max(1, Math.round(s.countdownDays ?? COUNTDOWN_DEFAULT_DAYS)));
+/** Headline texts for festivals that are within the countdown window, soonest first. Empty when switched off. */
+export function countdownHeadlines(s: FestivalSettings, today = new Date()): string[] {
+  if (!countdownOn(s)) return [];
+  const win = countdownWindow(s);
+  return upcomingFestivals(s, today, 10).filter((u) => u.days <= win)
+    .map((u) => `${u.festival.emoji} ${festivalAppearance(u.festival, s).name} ${daysLabel(u.days)}`);
+}

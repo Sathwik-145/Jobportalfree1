@@ -15,6 +15,7 @@ import { Route as CertificationsRouteImport } from './routes/certifications'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as ChatsRouteImport } from './routes/chats'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as DailyPracticeRouteImport } from './routes/daily-practice'
 import { Route as ExamInstructionsRouteImport } from './routes/exam-instructions'
 import { Route as ExamLoginRouteImport } from './routes/exam-login'
 import { Route as ExamPermissionsRouteImport } from './routes/exam-permissions'
@@ -146,6 +147,11 @@ const ChatsRoute = ChatsRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DailyPracticeRoute = DailyPracticeRouteImport.update({
+  id: '/daily-practice',
+  path: '/daily-practice',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExamInstructionsRoute = ExamInstructionsRouteImport.update({
@@ -676,6 +682,7 @@ export interface FileRoutesByFullPath {
   '/chat': typeof ChatRoute
   '/chats': typeof ChatsRoute
   '/contact': typeof ContactRoute
+  '/daily-practice': typeof DailyPracticeRoute
   '/exam-instructions': typeof ExamInstructionsRoute
   '/exam-login': typeof ExamLoginRoute
   '/exam-permissions': typeof ExamPermissionsRoute
@@ -786,6 +793,7 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatRoute
   '/chats': typeof ChatsRoute
   '/contact': typeof ContactRoute
+  '/daily-practice': typeof DailyPracticeRoute
   '/exam-instructions': typeof ExamInstructionsRoute
   '/exam-login': typeof ExamLoginRoute
   '/exam-permissions': typeof ExamPermissionsRoute
@@ -897,6 +905,7 @@ export interface FileRoutesById {
   '/chat': typeof ChatRoute
   '/chats': typeof ChatsRoute
   '/contact': typeof ContactRoute
+  '/daily-practice': typeof DailyPracticeRoute
   '/exam-instructions': typeof ExamInstructionsRoute
   '/exam-login': typeof ExamLoginRoute
   '/exam-permissions': typeof ExamPermissionsRoute
@@ -1009,6 +1018,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/chats'
     | '/contact'
+    | '/daily-practice'
     | '/exam-instructions'
     | '/exam-login'
     | '/exam-permissions'
@@ -1119,6 +1129,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/chats'
     | '/contact'
+    | '/daily-practice'
     | '/exam-instructions'
     | '/exam-login'
     | '/exam-permissions'
@@ -1229,6 +1240,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/chats'
     | '/contact'
+    | '/daily-practice'
     | '/exam-instructions'
     | '/exam-login'
     | '/exam-permissions'
@@ -1340,6 +1352,7 @@ export interface RootRouteChildren {
   ChatRoute: typeof ChatRoute
   ChatsRoute: typeof ChatsRoute
   ContactRoute: typeof ContactRoute
+  DailyPracticeRoute: typeof DailyPracticeRoute
   ExamInstructionsRoute: typeof ExamInstructionsRoute
   ExamLoginRoute: typeof ExamLoginRoute
   ExamPermissionsRoute: typeof ExamPermissionsRoute
@@ -1457,6 +1470,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/daily-practice': {
+      id: '/daily-practice'
+      path: '/daily-practice'
+      fullPath: '/daily-practice'
+      preLoaderRoute: typeof DailyPracticeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/exam-instructions': {
@@ -2249,6 +2269,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatRoute: ChatRoute,
   ChatsRoute: ChatsRoute,
   ContactRoute: ContactRoute,
+  DailyPracticeRoute: DailyPracticeRoute,
   ExamInstructionsRoute: ExamInstructionsRoute,
   ExamLoginRoute: ExamLoginRoute,
   ExamPermissionsRoute: ExamPermissionsRoute,

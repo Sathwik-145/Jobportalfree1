@@ -1,4 +1,4 @@
-import {
+import { Flame,
   Briefcase, BellRing, BookmarkCheck, FileText, ClipboardCheck, GraduationCap, Mic, Lightbulb, Award,
   Code2, MessagesSquare, Mail,
 } from "lucide-react";
@@ -37,6 +37,7 @@ export const EVERYTHING: { group: string; blurb: string; items: NavItem[] }[] = 
       { to: "/exam-login", label: "CodeXam exam login", desc: "Your assigned exams", icon: Code2 },
       { to: "/start", label: "Quick start an exam", desc: "Begin in seconds", icon: ClipboardCheck },
       { to: "/chat", label: "JobBot AI chat", desc: "Ask anything about careers", icon: MessagesSquare, badge: "AI" },
+      { to: "/daily-practice", label: "Daily practice", desc: "5 questions, build a streak", icon: Flame, feature: "daily-practice", hideWhenOff: true, liveBadge: "New" },
       { to: "/chats", label: "Private chat", desc: "Chat with a password", icon: MessagesSquare, feature: "private-chat", hideWhenOff: true, liveBadge: "New" },
       { to: "/contact", label: "Contact us", desc: "We reply fast", icon: Mail },
     ],

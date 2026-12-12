@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import ClosingSoon from "@/components/ClosingSoon";
 import RecentlyViewed from "@/components/RecentlyViewed";
 import { useSearchParams } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
@@ -189,6 +190,7 @@ const Jobs = () => {
           </div>
         ) : (
           <>
+            <ClosingSoon jobs={jobs} />
             <RecentlyViewed />
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
               {pageItems.map((job) => (
