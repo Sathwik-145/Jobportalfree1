@@ -37,7 +37,7 @@ export default function AdminChats() {
                   <td className="p-3"><b className="block">{r.slug}</b><a href={chatLink(r.slug)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-mono text-xs text-primary">{shortLinkText(chatLink(r.slug))} <ExternalLink className="h-3 w-3" /></a></td>
                   <td className="p-3">{r.creator_name || "—"}<span className="block text-xs text-muted-foreground">{r.creator_email || "unknown"}</span></td>
                   <td className="p-3 whitespace-nowrap">{when(r.created_at)}</td>
-                  <td className="p-3">{r.members.length ? r.members.map((m) => <span key={m} className="block text-xs">{m}</span>) : <span className="text-xs text-muted-foreground">older chat</span>}</td>
+                  <td className="p-3">{r.members.length ? r.members.map((m) => <span key={m} className="block text-xs">{m}</span>) : <span className="text-xs text-muted-foreground">anyone with the password</span>}</td>
                   <td className="p-3">{r.messages}</td>
                   <td className="p-3 whitespace-nowrap">{when(r.last_message_at)}</td>
                   <td className="p-3"><Button size="icon" variant="ghost" aria-label={`Delete ${r.slug}`} onClick={() => remove(r.slug)}><Trash2 className="h-4 w-4 text-destructive" /></Button></td>
