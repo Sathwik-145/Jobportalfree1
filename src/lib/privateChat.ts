@@ -8,7 +8,7 @@ const STATUS_TEXT: Record<string, string> = {
   bad_email: "Enter a valid email address.",
   locked: "Too many wrong passwords. Please wait 10 minutes and try again.",
   not_found: "This chat link is not valid. Ask the sender for a new one.",
-  wrong_password: "That password is not correct.",
+  wrong_password: "That email or password is not correct.",
   not_allowed: "This chat was not shared with that email address.",
   bad_message: "Write a message first (up to 2000 characters).",
   slow_down: "You are sending messages too fast. Wait a moment.",
@@ -17,7 +17,10 @@ export const statusText = (s: string) => STATUS_TEXT[s] || "Something went wrong
 
 const CREATE_ERRORS: Record<string, string> = {
   sign_in: "Please sign in first.", not_available: "Private chat is not available yet.", bad_title: "Give the chat a name (up to 80 characters).",
-  bad_password: "The password must be 6 to 72 characters.", too_many: "You already have 50 chats. Delete one first.",
+  bad_password: "Each password must be 6 to 72 characters.", too_many: "You already have 50 chats. Delete one first.",
+  bad_name: "The chat name must be 3 to 30 characters: small letters, numbers and dashes only (for example priya-interview).",
+  name_taken: "That chat name is already used. Pick another one.", bad_members: "Add between 1 and 20 people.", bad_email: "One of the email addresses is not valid.",
+  not_allowed: "Only the person who made this chat can change it.",
 };
 export function createErrorText(message: string) {
   const hit = Object.keys(CREATE_ERRORS).find((k) => message.includes(k));
@@ -36,11 +39,23 @@ export function parseEmails(text: string) {
 }
 
 const rpc = (fn: string, args: object) => (supabase as any).rpc(fn, args);
-export async function createChat(title: string, password: string, allowed: string[]): Promise<string> {
-  const { data, error } = await rpc("chat_create", { p_title: title, p_password: password, p_allowed: allowed });
+export type Member = { email: string; password: string };
+/** The chat name becomes the link, so it must be unique and URL-safe. */
+export const cleanChatName = (v: string) => v.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+/, "").replace(/-{2,}/g, "-").slice(0, 30);
+export const isValidChatName = (v: string) => /^[a-z0-9][a-z0-9-]{2,29}$/.test(v);
+export async function createChat(name: string, members: Member[]): Promise<string> {
+  const { data, error } = await rpc("chat_create", { p_name: name, p_members: members.map((m) => ({ email: m.email.trim(), password: m.password })) });
   if (error) throw new Error(createErrorText(error.message || ""));
   return data as string;
 }
+export async function getMembers(slug: string): Promise<string[]> { const { data } = await rpc("chat_members", { p_slug: slug }); return Array.isArray(data) ? data : []; }
+export async function setMember(slug: string, email: string, password: string) {
+  const { error } = await rpc("chat_set_member", { p_slug: slug, p_email: email, p_password: password });
+  if (error) throw new Error(createErrorText(error.message || ""));
+}
+export async function removeMember(slug: string, email: string) { const { error } = await rpc("chat_remove_member", { p_slug: slug, p_email: email }); if (error) throw new Error("Could not remove that person."); }
+export type AdminChat = { slug: string; created_at: string; creator_email: string | null; creator_name: string | null; members: string[]; messages: number; last_message_at: string | null };
+export async function adminListChats(): Promise<AdminChat[]> { const { data, error } = await rpc("chat_admin_list", {}); if (error) throw new Error(createErrorText(error.message || "")); return data || []; }
 export async function openChat(c: Pick<ChatCreds, "slug" | "password" | "email">): Promise<{ status: string; title?: string }> {
   const { data, error } = await rpc("chat_open", { p_slug: c.slug, p_password: c.password, p_email: c.email });
   if (error) return { status: "error" };

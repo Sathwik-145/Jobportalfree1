@@ -451,18 +451,27 @@ DROP POLICY IF EXISTS "own resume update" ON public.resumes;
 CREATE POLICY "own resume select" ON public.resumes FOR SELECT TO authenticated USING (user_id = auth.uid());
 CREATE POLICY "own resume insert" ON public.resumes FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
 CREATE POLICY "own resume update" ON public.resumes FOR UPDATE TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
--- Private chat rooms: a creator makes a chat with a password, shares the link, and the other person opens
--- /c/<link> and gets in with their email + the password. Safe to run more than once.
+-- Private chat rooms. The creator picks a UNIQUE chat name (it becomes the link: /c/<name>) and gives each
+-- person their own email + password. A person opens the link, enters their email and password once, and the
+-- device remembers the email so next time only the password is asked. Safe to run more than once.
 -- Everything goes through the functions below; the tables cannot be read directly by visitors.
 
 CREATE TABLE IF NOT EXISTS public.private_chats (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   slug text NOT NULL UNIQUE,
   title text NOT NULL,
-  password_hash text NOT NULL,
+  password_hash text,
   allowed_emails text[] NOT NULL DEFAULT '{}',
   creator_id uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.private_chats ALTER COLUMN password_hash DROP NOT NULL;
+CREATE TABLE IF NOT EXISTS public.private_chat_members (
+  chat_id uuid NOT NULL REFERENCES public.private_chats(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  password_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (chat_id, email)
 );
 CREATE TABLE IF NOT EXISTS public.private_chat_messages (
   id bigserial PRIMARY KEY,
@@ -477,11 +486,12 @@ CREATE TABLE IF NOT EXISTS public.private_chat_attempts (id bigserial PRIMARY KE
 CREATE INDEX IF NOT EXISTS private_chat_attempts_idx ON public.private_chat_attempts (slug, at);
 
 ALTER TABLE public.private_chats ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.private_chat_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.private_chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.private_chat_attempts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.private_chats, public.private_chat_messages, public.private_chat_attempts FROM anon, authenticated;
-GRANT SELECT (id, slug, title, allowed_emails, creator_id, created_at), DELETE ON public.private_chats TO authenticated;
-GRANT ALL ON public.private_chats, public.private_chat_messages, public.private_chat_attempts TO service_role;
+REVOKE ALL ON public.private_chats, public.private_chat_members, public.private_chat_messages, public.private_chat_attempts FROM anon, authenticated;
+GRANT SELECT (id, slug, title, creator_id, created_at), DELETE ON public.private_chats TO authenticated;
+GRANT ALL ON public.private_chats, public.private_chat_members, public.private_chat_messages, public.private_chat_attempts TO service_role;
 DROP POLICY IF EXISTS "creator reads own chats" ON public.private_chats;
 CREATE POLICY "creator reads own chats" ON public.private_chats FOR SELECT TO authenticated USING (creator_id = auth.uid());
 DROP POLICY IF EXISTS "creator deletes own chats" ON public.private_chats;
@@ -493,41 +503,49 @@ CREATE OR REPLACE FUNCTION public.chat_feature_ok() RETURNS boolean LANGUAGE sql
       OR (auth.uid() IS NOT NULL AND public.has_role(auth.uid(), 'admin'));
 $$;
 
-CREATE OR REPLACE FUNCTION public.chat_create(p_title text, p_password text, p_allowed text[] DEFAULT '{}') RETURNS text
+DROP FUNCTION IF EXISTS public.chat_create(text, text, text[]);
+-- p_members: [{"email": "a@x.com", "password": "secret1"}, ...] - one entry per person who may enter (include yourself).
+CREATE OR REPLACE FUNCTION public.chat_create(p_name text, p_members jsonb) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
-DECLARE v_slug text;
+DECLARE v_slug text := lower(trim(coalesce(p_name, ''))); v_id uuid; m jsonb; v_email text; v_pw text;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'sign_in'; END IF;
   IF NOT public.chat_feature_ok() THEN RAISE EXCEPTION 'not_available'; END IF;
-  IF length(trim(coalesce(p_title, ''))) NOT BETWEEN 1 AND 80 THEN RAISE EXCEPTION 'bad_title'; END IF;
-  IF length(coalesce(p_password, '')) < 6 OR length(p_password) > 72 THEN RAISE EXCEPTION 'bad_password'; END IF;
+  IF v_slug !~ '^[a-z0-9][a-z0-9-]{2,29}$' THEN RAISE EXCEPTION 'bad_name'; END IF;
+  IF jsonb_typeof(p_members) <> 'array' OR jsonb_array_length(p_members) NOT BETWEEN 1 AND 20 THEN RAISE EXCEPTION 'bad_members'; END IF;
   IF (SELECT count(*) FROM public.private_chats WHERE creator_id = auth.uid()) >= 50 THEN RAISE EXCEPTION 'too_many'; END IF;
-  LOOP  -- short 8-character code; try again in the rare case it is taken
-    v_slug := substr(replace(gen_random_uuid()::text, '-', ''), 1, 8);
-    EXIT WHEN NOT EXISTS (SELECT 1 FROM public.private_chats WHERE slug = v_slug);
+  IF EXISTS (SELECT 1 FROM public.private_chats WHERE slug = v_slug) THEN RAISE EXCEPTION 'name_taken'; END IF;
+  INSERT INTO public.private_chats (slug, title, creator_id) VALUES (v_slug, v_slug, auth.uid()) RETURNING id INTO v_id;
+  FOR m IN SELECT * FROM jsonb_array_elements(p_members) LOOP
+    v_email := lower(trim(coalesce(m->>'email', ''))); v_pw := coalesce(m->>'password', '');
+    IF v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN RAISE EXCEPTION 'bad_email'; END IF;
+    IF length(v_pw) < 6 OR length(v_pw) > 72 THEN RAISE EXCEPTION 'bad_password'; END IF;
+    INSERT INTO public.private_chat_members (chat_id, email, password_hash) VALUES (v_id, v_email, crypt(v_pw, gen_salt('bf')))
+    ON CONFLICT (chat_id, email) DO UPDATE SET password_hash = excluded.password_hash;
   END LOOP;
-  INSERT INTO public.private_chats (slug, title, password_hash, allowed_emails, creator_id)
-  VALUES (v_slug, trim(p_title), crypt(p_password, gen_salt('bf')),
-          COALESCE((SELECT array_agg(DISTINCT lower(trim(e))) FROM unnest(p_allowed) e WHERE trim(e) <> ''), '{}'), auth.uid());
   RETURN v_slug;
 END $$;
 
 -- Shared check. Returns a status instead of raising so failed attempts are still recorded.
 CREATE OR REPLACE FUNCTION public.chat_auth(p_slug text, p_password text, p_email text) RETURNS TABLE (chat_id uuid, title text, status text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
-DECLARE c public.private_chats; v_email text := lower(trim(coalesce(p_email, '')));
+DECLARE c public.private_chats; v_email text := lower(trim(coalesce(p_email, ''))); v_hash text; v_ok boolean := false;
 BEGIN
   IF NOT public.chat_feature_ok() THEN RETURN QUERY SELECT NULL::uuid, NULL::text, 'not_available'; RETURN; END IF;
   IF v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN RETURN QUERY SELECT NULL::uuid, NULL::text, 'bad_email'; RETURN; END IF;
-  IF (SELECT count(*) FROM public.private_chat_attempts WHERE slug = p_slug AND at > now() - interval '10 minutes') >= 10 THEN
+  IF (SELECT count(*) FROM public.private_chat_attempts WHERE slug = lower(p_slug) AND at > now() - interval '10 minutes') >= 10 THEN
     RETURN QUERY SELECT NULL::uuid, NULL::text, 'locked'; RETURN; END IF;
-  SELECT * INTO c FROM public.private_chats WHERE slug = p_slug;
+  SELECT * INTO c FROM public.private_chats WHERE slug = lower(p_slug);
   IF NOT FOUND THEN RETURN QUERY SELECT NULL::uuid, NULL::text, 'not_found'; RETURN; END IF;
-  IF c.password_hash <> crypt(coalesce(p_password, ''), c.password_hash) THEN
-    INSERT INTO public.private_chat_attempts (slug) VALUES (p_slug);
-    RETURN QUERY SELECT NULL::uuid, NULL::text, 'wrong_password'; RETURN; END IF;
-  IF array_length(c.allowed_emails, 1) IS NOT NULL AND NOT (v_email = ANY (c.allowed_emails)) THEN
-    RETURN QUERY SELECT NULL::uuid, NULL::text, 'not_allowed'; RETURN; END IF;
+  SELECT password_hash INTO v_hash FROM public.private_chat_members WHERE private_chat_members.chat_id = c.id AND email = v_email;
+  IF v_hash IS NOT NULL THEN v_ok := (v_hash = crypt(coalesce(p_password, ''), v_hash));
+  ELSIF c.password_hash IS NOT NULL AND (array_length(c.allowed_emails, 1) IS NULL OR v_email = ANY (c.allowed_emails)) THEN
+    v_ok := (c.password_hash = crypt(coalesce(p_password, ''), c.password_hash));  -- chats made before per-person passwords
+  END IF;
+  IF NOT v_ok THEN
+    INSERT INTO public.private_chat_attempts (slug) VALUES (lower(p_slug));
+    RETURN QUERY SELECT NULL::uuid, NULL::text, 'wrong_password'; RETURN;
+  END IF;
   RETURN QUERY SELECT c.id, c.title, 'ok'::text;
 END $$;
 REVOKE ALL ON FUNCTION public.chat_auth(text, text, text) FROM PUBLIC, anon, authenticated;
@@ -567,8 +585,57 @@ BEGIN
   RETURN jsonb_build_object('status', 'ok');
 END $$;
 
-REVOKE ALL ON FUNCTION public.chat_feature_ok(), public.chat_create(text, text, text[]), public.chat_open(text, text, text),
-  public.chat_messages(text, text, text, bigint), public.chat_send(text, text, text, text, text) FROM PUBLIC;
+-- Creator (or admin) manages who may enter.
+CREATE OR REPLACE FUNCTION public.chat_members(p_slug text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE c public.private_chats;
+BEGIN
+  SELECT * INTO c FROM public.private_chats WHERE slug = lower(p_slug);
+  IF NOT FOUND OR auth.uid() IS NULL OR (c.creator_id <> auth.uid() AND NOT public.has_role(auth.uid(), 'admin')) THEN RETURN '[]'::jsonb; END IF;
+  RETURN COALESCE((SELECT jsonb_agg(email ORDER BY created_at) FROM public.private_chat_members WHERE chat_id = c.id), '[]'::jsonb);
+END $$;
+CREATE OR REPLACE FUNCTION public.chat_set_member(p_slug text, p_email text, p_password text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE c public.private_chats; v_email text := lower(trim(coalesce(p_email, '')));
+BEGIN
+  SELECT * INTO c FROM public.private_chats WHERE slug = lower(p_slug);
+  IF NOT FOUND OR auth.uid() IS NULL OR (c.creator_id <> auth.uid() AND NOT public.has_role(auth.uid(), 'admin')) THEN RAISE EXCEPTION 'not_allowed'; END IF;
+  IF v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN RAISE EXCEPTION 'bad_email'; END IF;
+  IF length(coalesce(p_password, '')) < 6 OR length(p_password) > 72 THEN RAISE EXCEPTION 'bad_password'; END IF;
+  IF (SELECT count(*) FROM public.private_chat_members WHERE chat_id = c.id) >= 20 AND NOT EXISTS (SELECT 1 FROM public.private_chat_members WHERE chat_id = c.id AND email = v_email) THEN RAISE EXCEPTION 'bad_members'; END IF;
+  INSERT INTO public.private_chat_members (chat_id, email, password_hash) VALUES (c.id, v_email, crypt(p_password, gen_salt('bf')))
+  ON CONFLICT (chat_id, email) DO UPDATE SET password_hash = excluded.password_hash;
+  RETURN true;
+END $$;
+CREATE OR REPLACE FUNCTION public.chat_remove_member(p_slug text, p_email text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE c public.private_chats;
+BEGIN
+  SELECT * INTO c FROM public.private_chats WHERE slug = lower(p_slug);
+  IF NOT FOUND OR auth.uid() IS NULL OR (c.creator_id <> auth.uid() AND NOT public.has_role(auth.uid(), 'admin')) THEN RAISE EXCEPTION 'not_allowed'; END IF;
+  DELETE FROM public.private_chat_members WHERE chat_id = c.id AND email = lower(trim(p_email));
+  RETURN true;
+END $$;
+
+-- Admin overview: who created each chat, when, who is in it. Message text is NOT included.
+CREATE OR REPLACE FUNCTION public.chat_admin_list() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(), 'admin') THEN RAISE EXCEPTION 'not_allowed'; END IF;
+  RETURN COALESCE((SELECT jsonb_agg(r ORDER BY r.created_at DESC) FROM (
+    SELECT c.slug, c.created_at,
+      (SELECT p.email FROM public.profiles p WHERE p.user_id = c.creator_id LIMIT 1) AS creator_email,
+      (SELECT p.full_name FROM public.profiles p WHERE p.user_id = c.creator_id LIMIT 1) AS creator_name,
+      (SELECT COALESCE(jsonb_agg(m.email ORDER BY m.created_at), '[]'::jsonb) FROM public.private_chat_members m WHERE m.chat_id = c.id) AS members,
+      (SELECT count(*) FROM public.private_chat_messages x WHERE x.chat_id = c.id) AS messages,
+      (SELECT max(x.created_at) FROM public.private_chat_messages x WHERE x.chat_id = c.id) AS last_message_at
+    FROM public.private_chats c) r), '[]'::jsonb);
+END $$;
+
+REVOKE ALL ON FUNCTION public.chat_feature_ok(), public.chat_create(text, jsonb), public.chat_open(text, text, text),
+  public.chat_messages(text, text, text, bigint), public.chat_send(text, text, text, text, text), public.chat_members(text),
+  public.chat_set_member(text, text, text), public.chat_remove_member(text, text), public.chat_admin_list() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.chat_feature_ok(), public.chat_open(text, text, text), public.chat_messages(text, text, text, bigint),
   public.chat_send(text, text, text, text, text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.chat_create(text, text, text[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.chat_create(text, jsonb), public.chat_members(text), public.chat_set_member(text, text, text),
+  public.chat_remove_member(text, text), public.chat_admin_list() TO authenticated;

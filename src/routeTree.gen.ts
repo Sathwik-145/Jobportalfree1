@@ -41,6 +41,7 @@ import { Route as AdminApplicationsRouteImport } from './routes/admin.applicatio
 import { Route as AdminAssessmentsRouteImport } from './routes/admin.assessments'
 import { Route as AdminBackupRouteImport } from './routes/admin.backup'
 import { Route as AdminBulkImportRouteImport } from './routes/admin.bulk-import'
+import { Route as AdminChatsRouteImport } from './routes/admin.chats'
 import { Route as AdminConceptsRouteImport } from './routes/admin.concepts'
 import { Route as AdminControlsRouteImport } from './routes/admin.controls'
 import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
@@ -275,6 +276,11 @@ const AdminBackupRoute = AdminBackupRouteImport.update({
 const AdminBulkImportRoute = AdminBulkImportRouteImport.update({
   id: '/bulk-import',
   path: '/bulk-import',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminChatsRoute = AdminChatsRouteImport.update({
+  id: '/chats',
+  path: '/chats',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminConceptsRoute = AdminConceptsRouteImport.update({
@@ -696,6 +702,7 @@ export interface FileRoutesByFullPath {
   '/admin/assessments': typeof AdminAssessmentsRoute
   '/admin/backup': typeof AdminBackupRoute
   '/admin/bulk-import': typeof AdminBulkImportRoute
+  '/admin/chats': typeof AdminChatsRoute
   '/admin/concepts': typeof AdminConceptsRoute
   '/admin/controls': typeof AdminControlsRoute
   '/admin/features': typeof AdminFeaturesRoute
@@ -805,6 +812,7 @@ export interface FileRoutesByTo {
   '/admin/assessments': typeof AdminAssessmentsRoute
   '/admin/backup': typeof AdminBackupRoute
   '/admin/bulk-import': typeof AdminBulkImportRoute
+  '/admin/chats': typeof AdminChatsRoute
   '/admin/concepts': typeof AdminConceptsRoute
   '/admin/controls': typeof AdminControlsRoute
   '/admin/features': typeof AdminFeaturesRoute
@@ -915,6 +923,7 @@ export interface FileRoutesById {
   '/admin/assessments': typeof AdminAssessmentsRoute
   '/admin/backup': typeof AdminBackupRoute
   '/admin/bulk-import': typeof AdminBulkImportRoute
+  '/admin/chats': typeof AdminChatsRoute
   '/admin/concepts': typeof AdminConceptsRoute
   '/admin/controls': typeof AdminControlsRoute
   '/admin/features': typeof AdminFeaturesRoute
@@ -1026,6 +1035,7 @@ export interface FileRouteTypes {
     | '/admin/assessments'
     | '/admin/backup'
     | '/admin/bulk-import'
+    | '/admin/chats'
     | '/admin/concepts'
     | '/admin/controls'
     | '/admin/features'
@@ -1135,6 +1145,7 @@ export interface FileRouteTypes {
     | '/admin/assessments'
     | '/admin/backup'
     | '/admin/bulk-import'
+    | '/admin/chats'
     | '/admin/concepts'
     | '/admin/controls'
     | '/admin/features'
@@ -1244,6 +1255,7 @@ export interface FileRouteTypes {
     | '/admin/assessments'
     | '/admin/backup'
     | '/admin/bulk-import'
+    | '/admin/chats'
     | '/admin/concepts'
     | '/admin/controls'
     | '/admin/features'
@@ -1627,6 +1639,13 @@ declare module '@tanstack/react-router' {
       path: '/bulk-import'
       fullPath: '/admin/bulk-import'
       preLoaderRoute: typeof AdminBulkImportRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/chats': {
+      id: '/admin/chats'
+      path: '/chats'
+      fullPath: '/admin/chats'
+      preLoaderRoute: typeof AdminChatsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/concepts': {
@@ -2163,6 +2182,7 @@ interface AdminRouteChildren {
   AdminAssessmentsRoute: typeof AdminAssessmentsRoute
   AdminBackupRoute: typeof AdminBackupRoute
   AdminBulkImportRoute: typeof AdminBulkImportRoute
+  AdminChatsRoute: typeof AdminChatsRoute
   AdminConceptsRoute: typeof AdminConceptsRoute
   AdminControlsRoute: typeof AdminControlsRoute
   AdminFeaturesRoute: typeof AdminFeaturesRoute
@@ -2194,6 +2214,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAssessmentsRoute: AdminAssessmentsRoute,
   AdminBackupRoute: AdminBackupRoute,
   AdminBulkImportRoute: AdminBulkImportRoute,
+  AdminChatsRoute: AdminChatsRoute,
   AdminConceptsRoute: AdminConceptsRoute,
   AdminControlsRoute: AdminControlsRoute,
   AdminFeaturesRoute: AdminFeaturesRoute,

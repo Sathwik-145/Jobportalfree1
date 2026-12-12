@@ -6,16 +6,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { fetchMessages, openChat, sendMessage, statusText, type ChatCreds, type ChatMessage } from "@/lib/privateChat";
 
 const key = (slug: string) => `private-chat-${slug}`;
+const idKey = (slug: string) => `private-chat-me-${slug}`;
+/** The email and name are remembered on this device, so next time only the password is asked. */
+const loadMe = (slug: string): { email?: string; name?: string } => { try { return JSON.parse(localStorage.getItem(idKey(slug)) || "{}"); } catch { return {}; } };
+const keepMe = (slug: string, email: string, name: string) => { try { localStorage.setItem(idKey(slug), JSON.stringify({ email, name })); } catch { /* storage unavailable */ } };
+const forgetMe = (slug: string) => { try { localStorage.removeItem(idKey(slug)); } catch { /* ignore */ } };
 const load = (slug: string): Partial<ChatCreds> => { try { return JSON.parse(sessionStorage.getItem(key(slug)) || "{}"); } catch { return {}; } };
 const keep = (c: ChatCreds) => { try { sessionStorage.setItem(key(c.slug), JSON.stringify(c)); } catch { /* storage unavailable */ } };
 const forget = (slug: string) => { try { sessionStorage.removeItem(key(slug)); } catch { /* ignore */ } };
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 /** Stand-alone page: only the chat. No site menu or footer. Needs the link, an email and the password. */
-export default function ChatRoom({ slug }: { slug: string }) {
+export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
+  const slug = rawSlug.toLowerCase();
   const saved = load(slug);
-  const [email, setEmail] = useState(saved.email || "");
-  const [name, setName] = useState(saved.name || "");
+  const me = loadMe(slug);
+  const [remembered, setRemembered] = useState(!!me.email);
+  const [email, setEmail] = useState(saved.email || me.email || "");
+  const [name, setName] = useState(saved.name || me.name || "");
   const [password, setPassword] = useState("");
   const [creds, setCreds] = useState<ChatCreds | null>(null);
   const [title, setTitle] = useState("");
@@ -31,7 +39,7 @@ export default function ChatRoom({ slug }: { slug: string }) {
     const r = await openChat(c);
     setBusy(false);
     if (r.status !== "ok") { setError(r.status === "error" ? statusText("") : statusText(r.status)); forget(slug); return; }
-    keep(c); lastId.current = 0; setMessages([]); setTitle(r.title || "Private chat"); setCreds(c);
+    keep(c); keepMe(slug, c.email, c.name); lastId.current = 0; setMessages([]); setTitle(r.title || "Private chat"); setCreds(c);
   }, [slug]);
 
   // Come back to the same chat after a refresh in this tab.
@@ -63,19 +71,22 @@ export default function ChatRoom({ slug }: { slug: string }) {
     if (r.status === "ok" && r.messages?.length) { lastId.current = r.messages[r.messages.length - 1].id; setMessages((m) => [...m, ...r.messages!]); }
   };
 
-  const Shell = ({ children }: { children: React.ReactNode }) => <div className="dark flex min-h-[100dvh] items-center justify-center bg-background p-4 text-foreground">{children}</div>;
   if (!creds) return (
-    <Shell>
+    <div className="dark flex min-h-[100dvh] items-center justify-center bg-background p-4 text-foreground">
       <form onSubmit={(e) => { e.preventDefault(); enter({ slug, password, email: email.trim(), name: name.trim() }); }} className="surface w-full max-w-sm space-y-4 p-6">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary"><Lock className="h-6 w-6" /></div>
-        <div className="text-center"><h1 className="font-display text-xl font-bold">Private chat</h1><p className="mt-1 text-sm text-muted-foreground">Enter your email and the password you were given.</p></div>
-        <Input type="email" required autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Your email" />
-        <Input placeholder="Your name (shown in the chat)" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} aria-label="Your name" />
-        <Input type="password" required autoComplete="off" placeholder="Chat password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Chat password" />
+        <div className="text-center"><h1 className="font-display text-xl font-bold">{slug}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{remembered ? `Welcome back, ${name || email}. Enter your password to open the chat.` : "Enter your email and the password you were given."}</p></div>
+        {!remembered && <>
+          <Input type="email" required autoComplete="email" placeholder="Your email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Your email" />
+          <Input placeholder="Your name (shown in the chat)" maxLength={40} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Your name" />
+        </>}
+        <Input type="password" required autoFocus={remembered} autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" />
         {error && <p role="alert" className="rounded-lg bg-destructive/10 p-2.5 text-sm text-destructive">{error}</p>}
         <Button type="submit" className="w-full gap-2" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} Open chat</Button>
+        {remembered && <button type="button" className="block w-full text-center text-xs text-muted-foreground underline" onClick={() => { forgetMe(slug); setRemembered(false); setEmail(""); setName(""); setPassword(""); setError(""); }}>Not {email}? Use a different email</button>}
       </form>
-    </Shell>
+    </div>
   );
   return (
     <div className="dark bg-muted/20 text-foreground"><div className="mx-auto flex h-[100dvh] max-w-2xl flex-col bg-background sm:border-x">
