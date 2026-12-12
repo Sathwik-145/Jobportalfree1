@@ -1,6 +1,30 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/db-client";
-import { Youtube, ExternalLink, Megaphone, Radio } from "lucide-react";
+import { Youtube, ExternalLink, Megaphone, Radio, MessageSquareLock, ArrowRight, X } from "lucide-react";
+import { Link } from "@/lib/router-compat";
+import { useFeature } from "@/hooks/useFeature";
+
+const CHAT_DISMISS = "chat-banner-dismissed";
+
+/** Built-in banner that announces Private chat. Shows only while that feature is published (admins see it as a preview). */
+const PrivateChatBanner = () => {
+  const feat = useFeature("private-chat");
+  const [hidden, setHidden] = useState(() => { try { return sessionStorage.getItem(CHAT_DISMISS) === "1"; } catch { return false; } });
+  if (!feat.on || hidden) return null;
+  return (
+    <div className="relative border-b bg-gradient-to-r from-violet-600 via-indigo-600 to-fuchsia-600 text-white">
+      <Link to="/chats" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-10 py-2.5 text-sm">
+        <MessageSquareLock className="h-5 w-5 shrink-0" />
+        <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">New</span>
+        <b>Private chat</b>
+        <span className="opacity-90">Create a password-protected chat and share one short link. Nobody needs an account.</span>
+        {feat.preview && <span className="rounded bg-amber-400 px-1.5 text-[10px] font-bold text-black">Preview</span>}
+        <span className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline">Try it <ArrowRight className="h-3.5 w-3.5" /></span>
+      </Link>
+      <button type="button" aria-label="Dismiss" onClick={() => { setHidden(true); try { sessionStorage.setItem(CHAT_DISMISS, "1"); } catch { /* ignore */ } }} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 hover:bg-white/20"><X className="h-4 w-4" /></button>
+    </div>
+  );
+};
 
 interface Banner {
   id: string;
@@ -32,10 +56,9 @@ const PromoBanner = () => {
     fetch();
   }, []);
 
-  if (banners.length === 0) return null;
-
   return (
     <div className="space-y-0">
+      <PrivateChatBanner />
       {banners.map((b) => {
         const Icon = iconMap[b.icon_type] || Megaphone;
         const content = (
