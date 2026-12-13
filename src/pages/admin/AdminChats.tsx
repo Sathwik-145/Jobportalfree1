@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import PageHeader from "@/components/PageHeader";
 import AdminChatLive from "@/pages/admin/AdminChatLive";
+import AdminChatControls from "@/pages/admin/AdminChatControls";
 import { supabase } from "@/lib/db-client";
 import { adminListChats, chatLink, formatDuration, removeMember, shortLinkText, type AdminChat } from "@/lib/privateChat";
 
@@ -76,15 +77,15 @@ function ChatsList() {
 
 /** Two tabs: Live (who is creating and using chats right now, with a read-only live view) and Chats (the full list). */
 export default function AdminChats() {
-  const [tab, setTab] = useState<"live" | "chats">("live");
+  const [tab, setTab] = useState<"live" | "chats" | "controls">("live");
   return (
     <div className="space-y-5">
       <PageHeader icon={Lock} eyebrow="Admin" title="Private chats" description="Watch who is creating and using private chats, live. The Privacy page tells people that the administrator can view chat activity and messages for safety." />
       <div role="tablist" className="inline-flex rounded-xl bg-muted p-1 text-sm font-semibold">
-        {([["live", "Live"], ["chats", "All chats"]] as const).map(([id, label]) => (
+        {([["live", "Live"], ["chats", "All chats"], ["controls", "Controls"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`rounded-lg px-4 py-1.5 transition ${tab === id ? "bg-background shadow" : "text-muted-foreground"}`}>{label}</button>))}
       </div>
-      {tab === "live" ? <AdminChatLive /> : <ChatsList />}
+      {tab === "live" ? <AdminChatLive /> : tab === "chats" ? <ChatsList /> : <AdminChatControls />}
     </div>
   );
 }

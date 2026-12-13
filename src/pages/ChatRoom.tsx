@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Bell, ChevronDown, BellOff, CornerUpLeft, Download, Eye, EyeOff, FileText, Loader2, Lock, MessageCircle, Paperclip, Send, ShieldCheck, Smile, Trash2, UserPlus, LogIn, LogOut, X } from "lucide-react";
+import { ArrowDown, Bell, Home, Plus, Settings2, ChevronDown, BellOff, CornerUpLeft, Download, Eye, EyeOff, FileText, Loader2, Lock, MessageCircle, Paperclip, Send, ShieldCheck, Smile, Trash2, UserPlus, LogIn, LogOut, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import EmojiPicker, { QUICK_REACTIONS } from "@/components/chat/EmojiPicker";
 import GifPicker from "@/components/chat/GifPicker";
+import { ManagePeopleDialog, NewChannelDialog } from "@/components/chat/ChatTools";
 import { ChatImage, PdfCard, RichText } from "@/components/chat/Attachment";
 import {
-  MAX_ATTACHMENTS, deleteMessage, exportText, fetchMessages, fetchPeople, lastSeenText, type RosterPerson, getFile, joinChat, mergeMessages, openChat, prepareFile, reactTo, sendMessage, sendTyping, statusText, uploadFile,
+  MAX_ATTACHMENTS, ownerInfo, useChatOptions, deleteMessage, exportText, fetchMessages, fetchPeople, lastSeenText, type RosterPerson, getFile, joinChat, mergeMessages, openChat, prepareFile, reactTo, sendMessage, sendTyping, statusText, uploadFile,
   type ChatCreds, type ChatMessage, type ChatPerson, type PreparedFile,
 } from "@/lib/privateChat";
 
@@ -59,6 +60,9 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   const lastTyping = useRef(0);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const opts = useChatOptions();
+  const [dialog, setDialog] = useState<"new" | "manage" | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
   const [online, setOnline] = useState<ChatPerson[]>([]);
   const [roster, setRoster] = useState<RosterPerson[]>([]);
   const [typing, setTyping] = useState<string[]>([]);
@@ -93,6 +97,7 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
     } catch { /* sound unavailable */ }
   }, []);
   const soundRef = useRef(sound); soundRef.current = sound;
+  const optsRef = useRef(opts); optsRef.current = opts;
 
   const poll = useCallback(async (force = false) => {
     if (!creds) return;
@@ -106,7 +111,7 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
         if (fresh.length) {
           lastId.current = fresh[fresh.length - 1].id;
           const theirs = fresh.filter((m) => m.email !== creds.email.toLowerCase()).length;
-          if (!firstLoad.current && theirs) { if (soundRef.current) beep(); if (!stick.current) setUnseen((n) => n + theirs); }
+          if (!firstLoad.current && theirs) { if (soundRef.current && optsRef.current.sound) beep(); if (!stick.current) setUnseen((n) => n + theirs); }
         }
         setMessages((m) => mergeMessages(m, fresh, r.changed));
       }
@@ -130,6 +135,7 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
     if (!creds || panel !== "people") return;
     let stop = false;
     const run = async () => { const r = await fetchPeople(creds); if (!stop && r.status === "ok") setRoster(r.people || []); };
+    ownerInfo(creds).then((o) => { if (!stop) setIsOwner(!!o.owner); });
     run(); const t = setInterval(run, 5000);
     return () => { stop = true; clearInterval(t); };
   }, [creds, panel]);
@@ -160,11 +166,11 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   };
   const onPaste = (e: React.ClipboardEvent) => {
     const imgs = Array.from(e.clipboardData?.items || []).filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter(Boolean) as File[];
-    if (imgs.length) { e.preventDefault(); addFiles(imgs); }
+    if (imgs.length && opts.paste && (opts.photos || opts.gifs)) { e.preventDefault(); addFiles(imgs); }
   };
-  const onDrop = (e: React.DragEvent) => { e.preventDefault(); setDrag(false); const fs = Array.from(e.dataTransfer?.files || []); if (fs.length) addFiles(fs); };
+  const onDrop = (e: React.DragEvent) => { e.preventDefault(); setDrag(false); const fs = Array.from(e.dataTransfer?.files || []); if (fs.length && opts.paste) addFiles(fs); };
   const resize = () => { const t = taRef.current; if (t) { t.style.height = "auto"; t.style.height = `${Math.min(t.scrollHeight, 140)}px`; } };
-  const onType = (v: string) => { setText(v); resize(); if (creds && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); sendTyping(creds); } };
+  const onType = (v: string) => { setText(v); resize(); if (creds && opts.typing && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); sendTyping(creds); } };
   const insertEmoji = (e: string) => { const t = taRef.current; const a = t?.selectionStart ?? text.length, b = t?.selectionEnd ?? text.length; setText((x) => (x.slice(0, a) + e + x.slice(b)).slice(0, 2000)); requestAnimationFrame(() => { t?.focus(); t?.setSelectionRange(a + e.length, a + e.length); }); };
 
   const send = async () => {
@@ -208,6 +214,7 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   if (!creds) return (
     <div className="chat-aurora dark fixed inset-0 z-[300] overflow-y-auto text-foreground">
       <div className="flex min-h-full items-center justify-center p-4">
+        {opts.home_button && <a href="/" className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur hover:bg-white/20"><Home className="h-4 w-4" /> Home</a>}
         <form onSubmit={submitGate} className="chat-glass chat-pop w-full max-w-md space-y-5 rounded-3xl p-7">
           <div className="text-center">
             <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-600/30"><MessageCircle className="h-7 w-7" /></div>
@@ -257,27 +264,30 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   const myEmail = creds.email.toLowerCase();
   const byId = new Map(messages.map((m) => [m.id, m] as const));
   const snippet = (m?: ChatMessage) => (!m ? "Original message" : m.deleted ? "Deleted message" : m.kind === "image" ? "📷 Photo" : m.kind === "file" ? `📄 ${m.attachment?.name || "PDF"}` : m.kind === "gif" ? "GIF" : m.body.slice(0, 80));
-  const someoneTyping = typing.length ? (typing.length === 1 ? `${typing[0]} is typing…` : `${typing.slice(0, 2).join(" and ")} are typing…`) : "";
+  const someoneTyping = opts.typing && typing.length ? (typing.length === 1 ? `${typing[0]} is typing…` : `${typing.slice(0, 2).join(" and ")} are typing…`) : "";
   return (
-    <div className="chat-aurora dark fixed inset-0 z-[300] text-foreground" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }} onDrop={onDrop}>
+    <div className="chat-aurora dark fixed inset-0 z-[300] text-foreground" onDragOver={(e) => { e.preventDefault(); if (opts.paste) setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }} onDrop={onDrop}>
       <div className="mx-auto flex h-full max-w-3xl flex-col sm:py-4">
         <div className="chat-glass relative flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-3xl">
           <header className="flex items-center gap-3 border-b border-white/8 px-4 py-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white"><MessageCircle className="h-5 w-5" /></div>
-            <button type="button" onClick={() => setPanel(panel === "people" ? null : "people")} aria-expanded={panel === "people"} aria-label="Show people in this chat" className="min-w-0 flex-1 rounded-lg text-left transition hover:bg-white/5">
+            <button type="button" disabled={!opts.people} onClick={() => setPanel(panel === "people" ? null : "people")} aria-expanded={panel === "people"} aria-label="Show people in this chat" className="min-w-0 flex-1 rounded-lg text-left transition hover:bg-white/5">
               <h1 className="flex items-center gap-1.5 truncate font-display text-base font-bold leading-tight"><span className="truncate">{title}</span><ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition ${panel === "people" ? "rotate-180" : ""}`} /></h1>
-              <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground"><span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" /> {online.length || 1} online · tap to see everyone</p>
+              <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground"><span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" /> {online.length || 1} online{opts.people ? " · tap to see everyone" : ""}</p>
             </button>
-            <button type="button" onClick={() => setSound((v) => !v)} aria-label={sound ? "Mute message sound" : "Turn on message sound"} title={sound ? "Sound on" : "Sound off"} className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white">{sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}</button>
-            <button type="button" onClick={saveChat} aria-label="Save chat as a text file" title="Save chat" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Download className="h-4 w-4" /></button>
+            {opts.home_button && <a href="/" aria-label="Back to the website" title="Home" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Home className="h-4 w-4" /></a>}
+            {opts.create_channels && <button type="button" onClick={() => setDialog("new")} aria-label="Create a new channel" title="New channel" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Plus className="h-4 w-4" /></button>}
+            {opts.sound && <button type="button" onClick={() => setSound((v) => !v)} aria-label={sound ? "Mute message sound" : "Turn on message sound"} title={sound ? "Sound on" : "Sound off"} className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white">{sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}</button>}
+            {opts.save_chat && <button type="button" onClick={saveChat} aria-label="Save chat as a text file" title="Save chat" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Download className="h-4 w-4" /></button>}
             <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-white" onClick={() => { forgetSession(slug); setCreds(null); setPassword(""); }}><LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Leave</span></Button>
           </header>
-          {panel === "people" && <div className="absolute left-3 right-3 top-16 z-20 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/10 bg-[hsl(232_28%_12%)] p-3 shadow-2xl sm:right-auto sm:w-80" role="dialog" aria-label="People in this chat">
+          {panel === "people" && opts.people && <div className="absolute left-3 right-3 top-16 z-20 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/10 bg-[hsl(232_28%_12%)] p-3 shadow-2xl sm:right-auto sm:w-80" role="dialog" aria-label="People in this chat">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">People in {title}</p>
             <ul className="space-y-2">{(roster.length ? roster : [{ email: myEmail, name: creds.name || creds.email, last_seen: null, online: true }]).map((p) => (
               <li key={p.email} className="flex items-center gap-2.5 text-sm"><span className="relative"><Avatar name={p.name} email={p.email} size={32} /><span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[hsl(232_28%_12%)] ${p.online ? "bg-emerald-400" : "bg-zinc-500"}`} /></span>
                 <span className="min-w-0 flex-1"><b className="block truncate">{p.name}{p.email === myEmail ? " (you)" : ""}</b>
-                  <span className={`block truncate text-xs ${p.online ? "text-emerald-400" : "text-muted-foreground"}`}>{p.email === myEmail ? "Online" : lastSeenText(p.last_seen, p.online)}</span></span></li>))}</ul></div>}
+                  <span className={`block truncate text-xs ${p.online ? "text-emerald-400" : "text-muted-foreground"}`}>{p.email === myEmail ? "Online" : lastSeenText(p.last_seen, p.online)}</span></span></li>))}</ul>
+            {isOwner && opts.manage_people && <button type="button" onClick={() => { setPanel(null); setDialog("manage"); }} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white/8 py-2 text-sm font-semibold hover:bg-white/15"><Settings2 className="h-4 w-4" /> Add or remove people</button>}</div>}
 
           <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-4" aria-live="polite" onClick={() => { setActive(null); if (panel === "people") setPanel(null); }}>
             {!messages.length && <div className="grid h-full place-items-center text-center"><div><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-white/5"><MessageCircle className="h-6 w-6 text-violet-300" /></div><p className="font-semibold">No messages yet</p><p className="text-sm text-muted-foreground">Say hello, send a photo, a PDF, a GIF or an emoji 👋</p></div></div>}
@@ -293,11 +303,11 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
                   <div className={`chat-pop group relative flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${newWho ? "mt-3" : "mt-0.5"}`}>
                     {!mine && (newWho ? <Avatar name={m.name} email={m.email} /> : <span className="w-8 shrink-0" />)}
                     <div className={`relative max-w-[80%] ${mine ? "items-end" : "items-start"} flex flex-col`}>
-                      {!m.deleted && (
+                      {!m.deleted && (opts.reactions || opts.replies || (mine && opts.delete)) && (
                         <div className={`absolute -top-9 z-10 ${mine ? "right-0" : "left-0"} ${active === m.id ? "flex" : "hidden group-hover:flex"} items-center gap-0.5 rounded-full border border-white/10 bg-[hsl(232_28%_14%)] px-1.5 py-1 shadow-xl`} onClick={(e) => e.stopPropagation()}>
-                          {QUICK_REACTIONS.map((e) => <button key={e} type="button" onClick={() => react(m, e)} className="rounded-full px-1 text-base transition hover:scale-125" aria-label={`React ${e}`}>{e}</button>)}
-                          <button type="button" onClick={() => { setReplyTo(m); setActive(null); taRef.current?.focus(); }} className="rounded-full p-1.5 text-muted-foreground hover:bg-white/10 hover:text-white" aria-label="Reply"><CornerUpLeft className="h-3.5 w-3.5" /></button>
-                          {mine && <button type="button" onClick={() => remove(m)} className="rounded-full p-1.5 text-red-300 hover:bg-red-500/15" aria-label="Delete message"><Trash2 className="h-3.5 w-3.5" /></button>}
+                          {opts.reactions && QUICK_REACTIONS.map((e) => <button key={e} type="button" onClick={() => react(m, e)} className="rounded-full px-1 text-base transition hover:scale-125" aria-label={`React ${e}`}>{e}</button>)}
+                          {opts.replies && <button type="button" onClick={() => { setReplyTo(m); setActive(null); taRef.current?.focus(); }} className="rounded-full p-1.5 text-muted-foreground hover:bg-white/10 hover:text-white" aria-label="Reply"><CornerUpLeft className="h-3.5 w-3.5" /></button>}
+                          {mine && opts.delete && <button type="button" onClick={() => remove(m)} className="rounded-full p-1.5 text-red-300 hover:bg-red-500/15" aria-label="Delete message"><Trash2 className="h-3.5 w-3.5" /></button>}
                         </div>)}
                       <div onClick={(e) => { e.stopPropagation(); setActive(active === m.id ? null : m.id); }}
                         className={`rounded-2xl text-sm ${m.kind === "gif" || m.kind === "image" ? "p-1.5" : "px-3.5 py-2"} ${mine ? "chat-bubble-me rounded-br-md" : "chat-bubble-them rounded-bl-md"}`}>
@@ -335,15 +345,17 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
           <form onSubmit={(e) => { e.preventDefault(); send(); }} className="relative flex items-end gap-1.5 border-t border-white/8 p-3">
             {panel === "emoji" && <div className="absolute bottom-full left-3 z-20 mb-2"><EmojiPicker onPick={insertEmoji} /></div>}
             {panel === "gif" && <div className="absolute bottom-full left-3 z-20 mb-2"><GifPicker onPick={sendGif} onUpload={() => { setPanel(null); fileRef.current?.click(); }} /></div>}
-            <input ref={fileRef} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" onChange={(e) => { addFiles(Array.from(e.target.files || [])); e.target.value = ""; }} />
-            <button type="button" aria-label="Attach photo or PDF" title="Attach photo or PDF" onClick={() => fileRef.current?.click()} className="grid h-11 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/10 hover:text-white"><Paperclip className="h-5 w-5" /></button>
-            <button type="button" aria-label="Emoji" title="Emoji" aria-expanded={panel === "emoji"} onClick={() => setPanel(panel === "emoji" ? null : "emoji")} className={`grid h-11 w-10 shrink-0 place-items-center rounded-full transition hover:bg-white/10 hover:text-white ${panel === "emoji" ? "bg-white/10 text-white" : "text-muted-foreground"}`}><Smile className="h-5 w-5" /></button>
-            <button type="button" aria-label="GIF" title="GIF" aria-expanded={panel === "gif"} onClick={() => setPanel(panel === "gif" ? null : "gif")} className={`grid h-11 shrink-0 place-items-center rounded-full px-2 text-[11px] font-extrabold tracking-wide transition hover:bg-white/10 hover:text-white ${panel === "gif" ? "bg-white/10 text-white" : "text-muted-foreground"}`}>GIF</button>
+            <input ref={fileRef} type="file" multiple hidden accept={[opts.photos && "image/jpeg,image/png,image/webp", opts.gifs && "image/gif", opts.pdfs && "application/pdf"].filter(Boolean).join(",")} onChange={(e) => { addFiles(Array.from(e.target.files || [])); e.target.value = ""; }} />
+            {(opts.photos || opts.pdfs || opts.gifs) && <button type="button" aria-label="Attach photo or PDF" title="Attach photo or PDF" onClick={() => fileRef.current?.click()} className="grid h-11 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/10 hover:text-white"><Paperclip className="h-5 w-5" /></button>}
+            {opts.emoji && <button type="button" aria-label="Emoji" title="Emoji" aria-expanded={panel === "emoji"} onClick={() => setPanel(panel === "emoji" ? null : "emoji")} className={`grid h-11 w-10 shrink-0 place-items-center rounded-full transition hover:bg-white/10 hover:text-white ${panel === "emoji" ? "bg-white/10 text-white" : "text-muted-foreground"}`}><Smile className="h-5 w-5" /></button>}
+            {opts.gifs && <button type="button" aria-label="GIF" title="GIF" aria-expanded={panel === "gif"} onClick={() => setPanel(panel === "gif" ? null : "gif")} className={`grid h-11 shrink-0 place-items-center rounded-full px-2 text-[11px] font-extrabold tracking-wide transition hover:bg-white/10 hover:text-white ${panel === "gif" ? "bg-white/10 text-white" : "text-muted-foreground"}`}>GIF</button>}
             <textarea ref={taRef} rows={1} value={text} maxLength={2000} onChange={(e) => onType(e.target.value)} onPaste={onPaste} onFocus={() => setPanel(null)} placeholder={pending.length ? "Add a caption (optional)…" : "Write a message… (you can paste images)"} aria-label="Message"
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
               className="max-h-36 min-h-11 flex-1 resize-none rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus:border-violet-400/60" />
             <button type="submit" aria-label="Send" disabled={sending || (!text.trim() && !pending.length)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-600/30 transition hover:scale-105 disabled:opacity-40 disabled:hover:scale-100">{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button>
           </form>
+          {dialog === "new" && <NewChannelDialog creds={creds} onClose={() => setDialog(null)} />}
+          {dialog === "manage" && <ManagePeopleDialog creds={creds} onClose={() => setDialog(null)} />}
           {drag && <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-3xl border-2 border-dashed border-violet-400 bg-violet-600/20 backdrop-blur-sm"><p className="rounded-xl bg-black/50 px-4 py-2 font-semibold">Drop photos or PDFs to attach</p></div>}
         </div>
       </div>

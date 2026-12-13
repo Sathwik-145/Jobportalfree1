@@ -59,3 +59,14 @@ describe("last seen text", () => {
     expect(lastSeenText(new Date(2026, 10, 2, 8, 0).toISOString(), false, now)).toMatch(/^Last seen .*2026 at /);
   });
 });
+
+import { CHAT_OPTION_DEFAULTS, CHAT_OPTION_GROUPS } from "@/lib/privateChat";
+describe("chat admin switches", () => {
+  it("every switch in the admin list has a default and is on by default", () => {
+    const keys = CHAT_OPTION_GROUPS.flatMap((g) => g.items.map((i) => i.key));
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const k of keys) expect(CHAT_OPTION_DEFAULTS[k]).toBe(true);
+    expect(Object.keys(CHAT_OPTION_DEFAULTS).sort()).toEqual([...keys].sort());
+  });
+  it("explains disabled and owner errors", () => { expect(statusText("disabled")).toMatch(/admin/i); expect(statusText("not_owner")).toMatch(/made this chat/); });
+});

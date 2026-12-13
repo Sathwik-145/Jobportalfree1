@@ -22,6 +22,9 @@ const STATUS_TEXT: Record<string, string> = {
   bad_message: "Write a message first (up to 2000 characters).",
   slow_down: "You are sending too fast. Wait a moment.",
   bad_file_type: "Only images (JPG, PNG, WebP, GIF) and PDF files can be sent.", file_too_big: "That file is too big. Images are shrunk automatically; PDFs and GIFs can be up to 2.5 MB.",
+  disabled: "The site admin has turned this off.", not_owner: "Only the person who made this chat can do that.",
+  bad_chat_name: "The chat name must be 3 to 30 characters: small letters, numbers and dashes only.", bad_chat_password: "The chat password must be 6 to 72 characters.",
+  name_taken: "That chat name is already used. Pick another one.", too_many: "You already have 20 chats made from inside a chat.",
   bad_file: "That file could not be read.", chat_files_full: "This chat has used up its file space.", bad_attachment: "That attachment could not be sent.",
 };
 export const statusText = (s: string) => STATUS_TEXT[s] || "Something went wrong. Please try again.";
@@ -208,4 +211,84 @@ export function lastSeenText(iso: string | null | undefined, online: boolean, no
   if (d.toDateString() === now.toDateString()) return `Last seen today at ${t}`;
   if (d.toDateString() === y.toDateString()) return `Last seen yesterday at ${t}`;
   return `Last seen ${d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })} at ${t}`;
+}
+
+// ---- Admin switches for chat features ----
+export type ChatOptionKey = "emoji" | "gifs" | "photos" | "pdfs" | "paste" | "replies" | "reactions" | "delete" | "typing" | "sound" | "people" | "create_channels" | "manage_people" | "home_button" | "save_chat";
+export type ChatOptions = Record<ChatOptionKey, boolean>;
+export const CHAT_OPTION_DEFAULTS: ChatOptions = { emoji: true, gifs: true, photos: true, pdfs: true, paste: true, replies: true, reactions: true, delete: true, typing: true, sound: true, people: true, create_channels: true, manage_people: true, home_button: true, save_chat: true };
+/** Groups shown in Admin → Private Chats → Controls. `server` switches are also enforced by the database, not only hidden. */
+export const CHAT_OPTION_GROUPS: { title: string; items: { key: ChatOptionKey; label: string; hint: string; server?: boolean }[] }[] = [
+  { title: "Sending", items: [
+    { key: "emoji", label: "Emoji picker", hint: "The smiley button." },
+    { key: "gifs", label: "GIFs", hint: "GIF search and GIF files.", server: true },
+    { key: "photos", label: "Photos / images", hint: "Attach, paste or drag in images.", server: true },
+    { key: "pdfs", label: "PDF files", hint: "Attach PDF documents.", server: true },
+    { key: "paste", label: "Paste and drag & drop", hint: "Pasting images and dropping files into the chat." },
+  ] },
+  { title: "Messages", items: [
+    { key: "replies", label: "Replies", hint: "Reply to a specific message.", server: true },
+    { key: "reactions", label: "Reactions", hint: "Emoji reactions on messages.", server: true },
+    { key: "delete", label: "Delete own messages", hint: "People can delete what they sent.", server: true },
+    { key: "typing", label: "“is typing…” line", hint: "Shows when someone is typing." },
+    { key: "sound", label: "New message sound", hint: "The sound toggle and beep." },
+    { key: "save_chat", label: "Save chat button", hint: "Download the conversation as a text file." },
+  ] },
+  { title: "People and channels", items: [
+    { key: "people", label: "People list and last seen", hint: "Tap the chat name to see who is online and last seen." },
+    { key: "create_channels", label: "People can create new channels", hint: "A “New channel” button inside the chat.", server: true },
+    { key: "manage_people", label: "Chat owners can add / remove people", hint: "Owner tools inside the chat, and changing the chat password.", server: true },
+    { key: "home_button", label: "Home button", hint: "A button that takes people back to the website." },
+  ] },
+];
+export async function loadChatOptions(): Promise<ChatOptions> {
+  try {
+    const { data } = await supabase.from("site_settings").select("value").eq("key", "chat_options").maybeSingle();
+    return { ...CHAT_OPTION_DEFAULTS, ...((data?.value as Partial<ChatOptions>) || {}) };
+  } catch { return CHAT_OPTION_DEFAULTS; }
+}
+export async function saveChatOption(key: ChatOptionKey, on: boolean): Promise<ChatOptions> {
+  const cur = await loadChatOptions();
+  const next = { ...cur, [key]: on };
+  const { error } = await supabase.from("site_settings").upsert({ key: "chat_options", value: next as never, updated_at: new Date().toISOString() });
+  if (error) throw error;
+  window.dispatchEvent(new CustomEvent("jpf:chat-options-changed"));
+  return next;
+}
+import { useEffect, useState } from "react";
+export function useChatOptions(): ChatOptions {
+  const [o, setO] = useState<ChatOptions>(CHAT_OPTION_DEFAULTS);
+  useEffect(() => {
+    let live = true; const run = () => loadChatOptions().then((v) => live && setO(v));
+    run(); window.addEventListener("jpf:chat-options-changed", run);
+    return () => { live = false; window.removeEventListener("jpf:chat-options-changed", run); };
+  }, []);
+  return o;
+}
+
+// ---- Channels and owner tools used from inside a chat ----
+/** Remembers a login on this device so the chat opens straight away next time. */
+export function rememberChatLogin(c: ChatCreds) {
+  try { sessionStorage.setItem(`private-chat-${c.slug}`, JSON.stringify(c)); localStorage.setItem(`private-chat-me-${c.slug}`, JSON.stringify({ email: c.email, name: c.name })); } catch { /* storage unavailable */ }
+}
+export async function createChatFrom(c: ChatCreds, name: string, password: string, allowed: string[]): Promise<{ status: string; slug?: string }> {
+  const { data, error } = await rpc("chat_create_from", { p_slug: c.slug, p_password: c.password, p_email: c.email, p_new_name: name, p_new_password: password, p_allowed: allowed });
+  return error ? { status: "error" } : data;
+}
+export type OwnerInfo = { status: string; owner?: boolean; members?: { email: string; name: string | null }[] };
+export async function ownerInfo(c: ChatCreds): Promise<OwnerInfo> {
+  const { data, error } = await rpc("chat_owner_info", { p_slug: c.slug, p_password: c.password, p_email: c.email });
+  return error ? { status: "error" } : data;
+}
+export async function ownerAdd(c: ChatCreds, email: string, name: string, password: string): Promise<string> {
+  const { data, error } = await rpc("chat_owner_add", { p_slug: c.slug, p_password: c.password, p_email: c.email, p_new_email: email, p_new_name: name, p_new_password: password });
+  return error ? "error" : data?.status;
+}
+export async function ownerRemove(c: ChatCreds, target: string): Promise<string> {
+  const { data, error } = await rpc("chat_owner_remove", { p_slug: c.slug, p_password: c.password, p_email: c.email, p_target: target });
+  return error ? "error" : data?.status;
+}
+export async function ownerSetPassword(c: ChatCreds, pw: string): Promise<string> {
+  const { data, error } = await rpc("chat_owner_password", { p_slug: c.slug, p_password: c.password, p_email: c.email, p_new_password: pw });
+  return error ? "error" : data?.status;
 }
