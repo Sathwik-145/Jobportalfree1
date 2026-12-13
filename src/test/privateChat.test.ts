@@ -10,3 +10,40 @@ describe("private chat helpers", () => {
   it("shows the link without https", () => { expect(shortLinkText("https://x.dev/c/ab12")).toBe("x.dev/c/ab12"); });
   it("maps create errors", () => { expect(createErrorText("bad_password")).toMatch(/6 to 72/); expect(createErrorText("name_taken")).toMatch(/already used/); expect(createErrorText("boom")).toMatch(/Could not create/); });
 });
+
+import { checkAttachment, formatBytes, isAllowedGif, linkify, mergeMessages, exportText, type ChatMessage } from "@/lib/privateChat";
+describe("chat attachments and helpers", () => {
+  it("accepts images and PDFs, rejects other types and big PDFs/GIFs", () => {
+    expect(checkAttachment("image/png", 8_000_000)).toBe("");
+    expect(checkAttachment("application/pdf", 1_000_000)).toBe("");
+    expect(checkAttachment("application/pdf", 3_000_000)).not.toBe("");
+    expect(checkAttachment("image/gif", 3_000_000)).not.toBe("");
+    expect(checkAttachment("application/zip", 10)).not.toBe("");
+    expect(checkAttachment("text/html", 10)).not.toBe("");
+  });
+  it("only allows GIPHY https links", () => {
+    expect(isAllowedGif("https://media2.giphy.com/media/abc123/200.gif")).toBe(true);
+    expect(isAllowedGif("https://i.giphy.com/abc.gif")).toBe(true);
+    expect(isAllowedGif("http://media.giphy.com/a.gif")).toBe(false);
+    expect(isAllowedGif("https://evil.com/media.giphy.com/a.gif")).toBe(false);
+    expect(isAllowedGif("https://media.giphy.com.evil.com/a.gif")).toBe(false);
+  });
+  it("formats sizes", () => { expect(formatBytes(500)).toBe("500 B"); expect(formatBytes(2048)).toBe("2 KB"); expect(formatBytes(2_621_440)).toBe("2.5 MB"); });
+  it("linkify finds only http(s) links and keeps trailing punctuation out", () => {
+    const p = linkify("see https://a.com/x, and javascript:alert(1) ok");
+    expect(p.filter((x) => x.href).map((x) => x.href)).toEqual(["https://a.com/x"]);
+    expect(p.map((x) => x.text).join("")).toBe("see https://a.com/x, and javascript:alert(1) ok");
+  });
+  const m = (id: number, extra: Partial<ChatMessage> = {}): ChatMessage => ({ id, name: "A", email: "a@x.com", body: "hi" + id, at: "2026-01-01T00:00:00Z", ...extra });
+  it("merges new and changed messages in id order without duplicates", () => {
+    const list = [m(1), m(2)];
+    const out = mergeMessages(list, [m(3)], [m(1, { reactions: { "👍": ["b@x.com"] } })]);
+    expect(out.map((x) => x.id)).toEqual([1, 2, 3]);
+    expect(out[0].reactions?.["👍"]).toHaveLength(1);
+    expect(mergeMessages(list)).toBe(list);
+  });
+  it("exports a readable text copy", () => {
+    const t = exportText("team", [m(1), m(2, { kind: "file", attachment: { name: "cv.pdf" }, body: "" }), m(3, { deleted: true })]);
+    expect(t).toContain("team"); expect(t).toContain("[PDF cv.pdf]"); expect(t).toContain("(message deleted)");
+  });
+});

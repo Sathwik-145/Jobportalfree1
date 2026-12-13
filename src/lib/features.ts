@@ -15,7 +15,7 @@ export const FEATURES: FeatureDef[] = [
     description: "A button on each job that opens a mock interview already set to that job's role.",
     whenOff: "The button is hidden.", testPath: "/jobs" },
   { id: "private-chat", name: "Private chat", isNew: true, defaultPublished: false, where: "/chats (create), /c/chat-name (the chat link), Admin → Private Chats (overview)",
-    description: "Create a chat with a unique name, give each person their own email and password, and send the link. They open it, sign in once (next time only the password) and see only that chat — not the rest of the website. Needs the database script database/upgrade-private-chat.sql to be run once.",
+    description: "Create a chat with a unique name and a password, and send the link. People create their own login, then see only that chat — not the rest of the website. Chats support emoji, GIFs, photos, PDFs, pasted images, replies, reactions and a live admin view (Admin → Private Chats → Live). Needs the database script database/upgrade-private-chat.sql to be run once; run it again after updates.",
     whenOff: "Creating chats and opening chat links stops working; existing chats are kept and work again when you publish.", testPath: "/chats" },
   { id: "daily-practice", name: "Daily practice & streak", isNew: true, defaultPublished: false, where: "/daily-practice",
     description: "Five quick aptitude, tech, English and career questions every day, with a streak counter to keep people coming back.",

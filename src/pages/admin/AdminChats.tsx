@@ -3,14 +3,15 @@ import { Lock, Trash2, RefreshCw, ExternalLink, Loader2, ChevronDown, UserMinus,
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import PageHeader from "@/components/PageHeader";
+import AdminChatLive from "@/pages/admin/AdminChatLive";
 import { supabase } from "@/lib/db-client";
 import { adminListChats, chatLink, formatDuration, removeMember, shortLinkText, type AdminChat } from "@/lib/privateChat";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
 const totalSeconds = (c: AdminChat) => c.people.reduce((n, p) => n + (p.seconds || 0), 0);
 
-/** Every private chat: name, who made it, when, who is in it and how long each person has spent. Message text is never shown. */
-export default function AdminChats() {
+/** Every private chat: name, who made it, when, who is in it and how long each person has spent. Message text is shown only in the Live tab's read-only view. */
+function ChatsList() {
   const [rows, setRows] = useState<AdminChat[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -30,8 +31,7 @@ export default function AdminChats() {
   };
   return (
     <div className="space-y-5">
-      <PageHeader icon={Lock} eyebrow="Admin" title="Private chats" description="Every private chat: the name, who created it, when, who is in it and how long each person has spent there. You can remove people or delete a chat. Message text is not shown here, for privacy."
-        actions={<Button variant="outline" className="gap-2" onClick={load}><RefreshCw className="h-4 w-4" /> Refresh</Button>} />
+      <div className="flex justify-end"><Button variant="outline" className="gap-2" onClick={load}><RefreshCw className="h-4 w-4" /> Refresh</Button></div>
       {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
       {rows === null ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p>
         : rows.length === 0 && !error ? <p className="surface p-6 text-sm text-muted-foreground">No private chats yet.</p> : (
@@ -68,6 +68,21 @@ export default function AdminChats() {
                   {r.removed.length > 0 && <p className="border-t p-3 text-xs text-muted-foreground">Removed: {r.removed.join(", ")}</p>}
                 </div>)}
             </li>))}</ul>)}
+    </div>
+  );
+}
+
+/** Two tabs: Live (who is creating and using chats right now, with a read-only live view) and Chats (the full list). */
+export default function AdminChats() {
+  const [tab, setTab] = useState<"live" | "chats">("live");
+  return (
+    <div className="space-y-5">
+      <PageHeader icon={Lock} eyebrow="Admin" title="Private chats" description="Watch who is creating and using private chats, live. People are told in the chat that the site admin can monitor chats." />
+      <div role="tablist" className="inline-flex rounded-xl bg-muted p-1 text-sm font-semibold">
+        {([["live", "Live"], ["chats", "All chats"]] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`rounded-lg px-4 py-1.5 transition ${tab === id ? "bg-background shadow" : "text-muted-foreground"}`}>{label}</button>))}
+      </div>
+      {tab === "live" ? <AdminChatLive /> : <ChatsList />}
     </div>
   );
 }

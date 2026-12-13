@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eye, EyeOff, Loader2, Lock, MessageCircle, Send, ShieldCheck, UserPlus, LogIn, LogOut, Users } from "lucide-react";
+import { ArrowDown, Bell, BellOff, CornerUpLeft, Download, Eye, EyeOff, FileText, Loader2, Lock, MessageCircle, Paperclip, Send, ShieldCheck, Smile, Trash2, UserPlus, LogIn, LogOut, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fetchMessages, joinChat, openChat, sendMessage, statusText, type ChatCreds, type ChatMessage } from "@/lib/privateChat";
+import EmojiPicker, { QUICK_REACTIONS } from "@/components/chat/EmojiPicker";
+import GifPicker from "@/components/chat/GifPicker";
+import { ChatImage, PdfCard, RichText } from "@/components/chat/Attachment";
+import {
+  MAX_ATTACHMENTS, deleteMessage, exportText, fetchMessages, getFile, joinChat, mergeMessages, openChat, prepareFile, reactTo, sendMessage, sendTyping, statusText, uploadFile,
+  type ChatCreds, type ChatMessage, type ChatPerson, type PreparedFile,
+} from "@/lib/privateChat";
 
 const key = (slug: string) => `private-chat-${slug}`;
 const idKey = (slug: string) => `private-chat-me-${slug}`;
@@ -48,6 +54,21 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   const lastId = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const sinceRef = useRef<string | null>(null);
+  const firstLoad = useRef(true);
+  const lastTyping = useRef(0);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [online, setOnline] = useState<ChatPerson[]>([]);
+  const [typing, setTyping] = useState<string[]>([]);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [pending, setPending] = useState<PreparedFile[]>([]);
+  const [panel, setPanel] = useState<"emoji" | "gif" | "people" | null>(null);
+  const [active, setActive] = useState<number | null>(null);
+  const [unseen, setUnseen] = useState(0);
+  const [drag, setDrag] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sound, setSound] = useState(() => { try { return localStorage.getItem("chat-sound") !== "0"; } catch { return true; } });
 
   const enter = useCallback(async (c: ChatCreds) => {
     setBusy(true); setError("");
@@ -62,26 +83,50 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   // Same tab, after a refresh: go straight back in.
   useEffect(() => { if (saved.password && saved.email) enter({ slug, password: saved.password, email: saved.email, name: saved.name || me.name || "" }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
+  const beep = useCallback(() => {
+    try {
+      const AC = window.AudioContext || (window as any).webkitAudioContext; const c = new AC(); const o = c.createOscillator(), g = c.createGain();
+      o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.setValueAtTime(0.0001, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.12, c.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.25);
+      o.start(); o.stop(c.currentTime + 0.26); setTimeout(() => c.close(), 400);
+    } catch { /* sound unavailable */ }
+  }, []);
+  const soundRef = useRef(sound); soundRef.current = sound;
+
+  const poll = useCallback(async (force = false) => {
+    if (!creds) return;
+    if (!force && document.visibilityState === "hidden") return; // time spent only counts while the chat is on screen
+    const r = await fetchMessages(creds, lastId.current, sinceRef.current);
+    if (r.status === "ok") {
+      if (r.now) sinceRef.current = r.now;
+      setOnline(r.online || []); setTyping(r.typing || []);
+      const fresh = r.messages || [];
+      if (fresh.length || r.changed?.length) {
+        if (fresh.length) {
+          lastId.current = fresh[fresh.length - 1].id;
+          const theirs = fresh.filter((m) => m.email !== creds.email.toLowerCase()).length;
+          if (!firstLoad.current && theirs) { if (soundRef.current) beep(); if (!stick.current) setUnseen((n) => n + theirs); }
+        }
+        setMessages((m) => mergeMessages(m, fresh, r.changed));
+      }
+      firstLoad.current = false;
+    } else if (r.status && r.status !== "error") { setError(statusText(r.status)); setCreds(null); forgetSession(slug); }
+  }, [creds, slug, beep]);
+
   useEffect(() => {
     if (!creds) return;
-    let stop = false;
-    const tick = async () => {
-      if (document.visibilityState === "hidden") return; // time spent only counts while the chat is on screen
-      const r = await fetchMessages(creds, lastId.current);
-      if (stop) return;
-      if (r.status === "ok" && r.messages?.length) {
-        lastId.current = r.messages[r.messages.length - 1].id;
-        setMessages((m) => [...m, ...r.messages!]);
-      } else if (r.status && !["ok", "error"].includes(r.status)) { setError(statusText(r.status)); setCreds(null); forgetSession(slug); }
-    };
-    tick(); const t = setInterval(tick, 3000);
-    const onVisible = () => { if (document.visibilityState === "visible") tick(); };
+    sinceRef.current = null; firstLoad.current = true;
+    poll(); const t = setInterval(poll, 3000);
+    const onVisible = () => { if (document.visibilityState === "visible") poll(); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { stop = true; clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
-  }, [creds, slug]);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
+  }, [creds, poll]);
 
-  useEffect(() => { const el = listRef.current; if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [messages.length]);
-  const onScroll = () => { const el = listRef.current; if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; };
+  useEffect(() => { const el = listRef.current; if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [messages.length, pending.length]);
+  const onScroll = () => { const el = listRef.current; if (!el) return; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; if (stick.current) setUnseen(0); };
+  const toBottom = () => { const el = listRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); stick.current = true; setUnseen(0); };
+  useEffect(() => { try { localStorage.setItem("chat-sound", sound ? "1" : "0"); } catch { /* ignore */ } }, [sound]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setPanel(null); setActive(null); setReplyTo(null); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
 
   const submitGate = async (e: React.FormEvent) => {
     e.preventDefault(); setError("");
@@ -96,17 +141,61 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
       await enter({ slug, password, email: email.trim(), name: name.trim() || email.trim().split("@")[0] });
     }
   };
-  const send = async () => {
-    if (!creds || !text.trim()) return;
-    const body = text; setText("");
-    const s = await sendMessage(creds, body);
-    if (s !== "ok") { setError(statusText(s)); setText(body); return; }
-    setError(""); stick.current = true;
-    const r = await fetchMessages(creds, lastId.current);
-    if (r.status === "ok" && r.messages?.length) { lastId.current = r.messages[r.messages.length - 1].id; setMessages((m) => [...m, ...r.messages!]); }
+  const load = useCallback((id: string) => getFile(creds as ChatCreds, id), [creds]);
+  const addFiles = async (files: File[]) => {
+    setError("");
+    for (const f of files) {
+      if (pending.length + 1 > MAX_ATTACHMENTS) { setError(`You can attach up to ${MAX_ATTACHMENTS} files at a time.`); break; }
+      try { const pf = await prepareFile(f); setPending((p) => (p.length < MAX_ATTACHMENTS ? [...p, pf] : p)); }
+      catch (e) { setError((e as Error).message || "That file could not be added."); }
+    }
   };
+  const onPaste = (e: React.ClipboardEvent) => {
+    const imgs = Array.from(e.clipboardData?.items || []).filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter(Boolean) as File[];
+    if (imgs.length) { e.preventDefault(); addFiles(imgs); }
+  };
+  const onDrop = (e: React.DragEvent) => { e.preventDefault(); setDrag(false); const fs = Array.from(e.dataTransfer?.files || []); if (fs.length) addFiles(fs); };
+  const resize = () => { const t = taRef.current; if (t) { t.style.height = "auto"; t.style.height = `${Math.min(t.scrollHeight, 140)}px`; } };
+  const onType = (v: string) => { setText(v); resize(); if (creds && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); sendTyping(creds); } };
+  const insertEmoji = (e: string) => { const t = taRef.current; const a = t?.selectionStart ?? text.length, b = t?.selectionEnd ?? text.length; setText((x) => (x.slice(0, a) + e + x.slice(b)).slice(0, 2000)); requestAnimationFrame(() => { t?.focus(); t?.setSelectionRange(a + e.length, a + e.length); }); };
 
-  const people = useMemo(() => { const m = new Map<string, string>(); for (const x of messages) m.set(x.email, x.name); if (creds) m.set(creds.email.toLowerCase(), creds.name || creds.email); return [...m.entries()]; }, [messages, creds]);
+  const send = async () => {
+    if (!creds || sending) return;
+    const caption = text.trim();
+    if (!pending.length && !caption) return;
+    setSending(true); setError(""); setPanel(null);
+    const reply = replyTo?.id ?? null;
+    let left = [...pending];
+    try {
+      if (left.length) {
+        for (let i = 0; i < pending.length; i++) {
+          const f = left[0];
+          const up = await uploadFile(creds, f);
+          if (up.status !== "ok" || !up.file_id) throw new Error(statusText(up.status));
+          const st = await sendMessage(creds, i === 0 ? caption : "", { kind: f.mime === "application/pdf" ? "file" : "image", attachment: { file_id: up.file_id }, replyTo: i === 0 ? reply : null });
+          if (st !== "ok") throw new Error(statusText(st));
+          left = left.slice(1); setPending(left);
+        }
+      } else {
+        const st = await sendMessage(creds, caption, { replyTo: reply });
+        if (st !== "ok") throw new Error(statusText(st));
+      }
+      setText(""); setReplyTo(null); requestAnimationFrame(resize);
+    } catch (e) { setError((e as Error).message || statusText("")); }
+    setSending(false); stick.current = true; await poll(true);
+  };
+  const sendGif = async (url: string, title: string) => {
+    if (!creds) return; setPanel(null);
+    const st = await sendMessage(creds, "", { kind: "gif", attachment: { url }, replyTo: replyTo?.id ?? null });
+    if (st !== "ok") { setError(statusText(st)); return; }
+    setReplyTo(null); stick.current = true; await poll(true);
+  };
+  const react = async (m: ChatMessage, e: string) => { if (!creds) return; setActive(null); const st = await reactTo(creds, m.id, e); if (st !== "ok") setError(statusText(st)); await poll(true); };
+  const remove = async (m: ChatMessage) => { if (!creds) return; setActive(null); const st = await deleteMessage(creds, m.id); if (st !== "ok") setError(statusText(st)); await poll(true); };
+  const saveChat = () => {
+    const url = URL.createObjectURL(new Blob([exportText(title, messages)], { type: "text/plain" }));
+    const a = document.createElement("a"); a.href = url; a.download = `${slug}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
 
   if (!creds) return (
     <div className="chat-aurora dark fixed inset-0 z-[300] overflow-y-auto text-foreground">
@@ -157,45 +246,94 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   );
 
   let lastDay = "", lastWho = "";
+  const myEmail = creds.email.toLowerCase();
+  const byId = new Map(messages.map((m) => [m.id, m] as const));
+  const snippet = (m?: ChatMessage) => (!m ? "Original message" : m.deleted ? "Deleted message" : m.kind === "image" ? "📷 Photo" : m.kind === "file" ? `📄 ${m.attachment?.name || "PDF"}` : m.kind === "gif" ? "GIF" : m.body.slice(0, 80));
+  const someoneTyping = typing.length ? (typing.length === 1 ? `${typing[0]} is typing…` : `${typing.slice(0, 2).join(" and ")} are typing…`) : "";
   return (
-    <div className="chat-aurora dark fixed inset-0 z-[300] text-foreground">
+    <div className="chat-aurora dark fixed inset-0 z-[300] text-foreground" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }} onDrop={onDrop}>
       <div className="mx-auto flex h-full max-w-3xl flex-col sm:py-4">
-        <div className="chat-glass flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-3xl">
+        <div className="chat-glass relative flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-3xl">
           <header className="flex items-center gap-3 border-b border-white/8 px-4 py-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white"><MessageCircle className="h-5 w-5" /></div>
             <div className="min-w-0 flex-1"><h1 className="truncate font-display text-base font-bold leading-tight">{title}</h1>
-              <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> <Users className="h-3 w-3" /> {people.length} {people.length === 1 ? "person" : "people"} · you are {creds.name || creds.email}</p></div>
-            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-white" onClick={() => { forgetSession(slug); setCreds(null); setPassword(""); }}><LogOut className="h-4 w-4" /> Leave</Button>
+              <button type="button" onClick={() => setPanel(panel === "people" ? null : "people")} className="flex max-w-full items-center gap-1.5 truncate text-xs text-muted-foreground hover:text-white" aria-expanded={panel === "people"}>
+                <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" /> {online.length || 1} online · you are {creds.name || creds.email}</button></div>
+            <button type="button" onClick={() => setSound((v) => !v)} aria-label={sound ? "Mute message sound" : "Turn on message sound"} title={sound ? "Sound on" : "Sound off"} className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white">{sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}</button>
+            <button type="button" onClick={saveChat} aria-label="Save chat as a text file" title="Save chat" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Download className="h-4 w-4" /></button>
+            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-white" onClick={() => { forgetSession(slug); setCreds(null); setPassword(""); }}><LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Leave</span></Button>
           </header>
+          {panel === "people" && <div className="absolute left-4 top-16 z-20 w-64 rounded-2xl border border-white/10 bg-[hsl(232_28%_12%)] p-3 shadow-2xl">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Online now</p>
+            <ul className="space-y-1.5">{(online.length ? online : [{ email: myEmail, name: creds.name || creds.email }]).map((p) => <li key={p.email} className="flex items-center gap-2 text-sm"><Avatar name={p.name} email={p.email} size={24} /><span className="truncate">{p.name}{p.email === myEmail ? " (you)" : ""}</span><span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-400" /></li>)}</ul></div>}
+          <p className="flex items-center justify-center gap-1.5 border-b border-white/5 bg-white/[0.03] px-3 py-1 text-center text-[10.5px] text-muted-foreground"><ShieldCheck className="h-3 w-3 shrink-0" /> Private to people with the password. The site admin can monitor chats for safety.</p>
 
-          <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-4" aria-live="polite">
-            {!messages.length && <div className="grid h-full place-items-center text-center"><div><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-white/5"><MessageCircle className="h-6 w-6 text-violet-300" /></div><p className="font-semibold">Say hello 👋</p><p className="text-sm text-muted-foreground">Messages here are visible only to people with this chat's login.</p></div></div>}
+          <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-4" aria-live="polite" onClick={() => { setActive(null); if (panel === "people") setPanel(null); }}>
+            {!messages.length && <div className="grid h-full place-items-center text-center"><div><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-white/5"><MessageCircle className="h-6 w-6 text-violet-300" /></div><p className="font-semibold">No messages yet</p><p className="text-sm text-muted-foreground">Say hello, send a photo, a PDF, a GIF or an emoji 👋</p></div></div>}
             {messages.map((m) => {
-              const mine = m.email === creds.email.toLowerCase();
+              const mine = m.email === myEmail;
               const d = dayLabel(m.at); const newDay = d !== lastDay; const newWho = newDay || m.email !== lastWho;
               lastDay = d; lastWho = m.email;
+              const reacts = Object.entries(m.reactions || {}).filter(([, v]) => v.length);
+              const q = m.reply_to ? byId.get(m.reply_to) : undefined;
               return (
                 <div key={m.id}>
                   {newDay && <p className="my-3 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><span className="rounded-full bg-white/5 px-3 py-1">{d}</span></p>}
-                  <div className={`chat-pop flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${newWho ? "mt-3" : "mt-0.5"}`}>
+                  <div className={`chat-pop group relative flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${newWho ? "mt-3" : "mt-0.5"}`}>
                     {!mine && (newWho ? <Avatar name={m.name} email={m.email} /> : <span className="w-8 shrink-0" />)}
-                    <div className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-sm ${mine ? "chat-bubble-me rounded-br-md" : "chat-bubble-them rounded-bl-md"}`}>
-                      {!mine && newWho && <p className="mb-0.5 text-[11px] font-semibold" style={{ color: `hsl(${hue(m.email)} 80% 72%)` }}>{m.name}</p>}
-                      <p className="whitespace-pre-wrap break-words leading-relaxed">{m.body}</p>
-                      <p className={`mt-0.5 text-right text-[10px] ${mine ? "text-white/70" : "text-muted-foreground"}`}>{clock(m.at)}</p>
+                    <div className={`relative max-w-[80%] ${mine ? "items-end" : "items-start"} flex flex-col`}>
+                      {!m.deleted && (
+                        <div className={`absolute -top-9 z-10 ${mine ? "right-0" : "left-0"} ${active === m.id ? "flex" : "hidden group-hover:flex"} items-center gap-0.5 rounded-full border border-white/10 bg-[hsl(232_28%_14%)] px-1.5 py-1 shadow-xl`} onClick={(e) => e.stopPropagation()}>
+                          {QUICK_REACTIONS.map((e) => <button key={e} type="button" onClick={() => react(m, e)} className="rounded-full px-1 text-base transition hover:scale-125" aria-label={`React ${e}`}>{e}</button>)}
+                          <button type="button" onClick={() => { setReplyTo(m); setActive(null); taRef.current?.focus(); }} className="rounded-full p-1.5 text-muted-foreground hover:bg-white/10 hover:text-white" aria-label="Reply"><CornerUpLeft className="h-3.5 w-3.5" /></button>
+                          {mine && <button type="button" onClick={() => remove(m)} className="rounded-full p-1.5 text-red-300 hover:bg-red-500/15" aria-label="Delete message"><Trash2 className="h-3.5 w-3.5" /></button>}
+                        </div>)}
+                      <div onClick={(e) => { e.stopPropagation(); setActive(active === m.id ? null : m.id); }}
+                        className={`rounded-2xl text-sm ${m.kind === "gif" || m.kind === "image" ? "p-1.5" : "px-3.5 py-2"} ${mine ? "chat-bubble-me rounded-br-md" : "chat-bubble-them rounded-bl-md"}`}>
+                        {!mine && newWho && <p className="mb-0.5 px-1 text-[11px] font-semibold" style={{ color: `hsl(${hue(m.email)} 80% 72%)` }}>{m.name}</p>}
+                        {m.reply_to && !m.deleted && <div className="mb-1.5 rounded-lg border-l-2 border-white/50 bg-black/20 px-2 py-1 text-[11px]"><b className="block">{q ? (q.email === myEmail ? "You" : q.name) : "Message"}</b><span className="line-clamp-2 opacity-80">{snippet(q)}</span></div>}
+                        {m.deleted ? <p className="italic opacity-70">This message was deleted</p> : <>
+                          {m.kind === "image" && m.attachment && <ChatImage att={m.attachment} load={load} />}
+                          {m.kind === "file" && m.attachment && <PdfCard att={m.attachment} load={load} />}
+                          {m.kind === "gif" && m.attachment?.url && <img src={m.attachment.url} alt="GIF" loading="lazy" className="max-h-64 max-w-full rounded-xl" />}
+                          {m.body && <p className={`whitespace-pre-wrap break-words leading-relaxed ${m.kind !== "text" ? "px-2 pb-0.5 pt-1.5" : ""}`}><RichText text={m.body} /></p>}
+                        </>}
+                        <p className={`mt-0.5 text-right text-[10px] ${m.kind !== "text" && !m.deleted ? "px-2" : ""} ${mine ? "text-white/70" : "text-muted-foreground"}`}>{clock(m.at)}</p>
+                      </div>
+                      {reacts.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{reacts.map(([e, who]) => (
+                        <button key={e} type="button" onClick={() => react(m, e)} className={`rounded-full border px-2 py-0.5 text-xs transition hover:scale-105 ${who.includes(myEmail) ? "border-violet-400/70 bg-violet-500/25" : "border-white/10 bg-white/5"}`} aria-label={`${e} ${who.length}`}>{e} {who.length}</button>))}</div>}
                     </div>
                   </div>
                 </div>);
             })}
           </div>
+          {unseen > 0 && <button type="button" onClick={toBottom} className="absolute bottom-28 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg"><ArrowDown className="h-3.5 w-3.5" /> {unseen} new</button>}
 
-          {error && <p role="alert" className="mx-4 mb-2 rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-sm text-red-300">{error}</p>}
-          <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-end gap-2 border-t border-white/8 p-3">
-            <textarea rows={1} value={text} maxLength={2000} onChange={(e) => { setText(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`; }} placeholder="Write a message…" aria-label="Message"
+          {error && <p role="alert" className="mx-4 mb-2 flex items-start justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-sm text-red-300"><span>{error}</span><button type="button" aria-label="Dismiss" onClick={() => setError("")}><X className="h-4 w-4" /></button></p>}
+          <div className="h-5 px-5 text-[11px] italic text-muted-foreground" aria-live="polite">{someoneTyping}</div>
+
+          {replyTo && <div className="mx-3 flex items-center gap-2 rounded-t-xl border border-b-0 border-white/10 bg-white/5 px-3 py-1.5 text-xs"><CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-violet-300" /><div className="min-w-0 flex-1"><b>Replying to {replyTo.email === myEmail ? "yourself" : replyTo.name}</b><p className="truncate opacity-70">{snippet(replyTo)}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X className="h-4 w-4" /></button></div>}
+          {pending.length > 0 && <div className="mx-3 mb-1 flex flex-wrap gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
+            {pending.map((f, i) => (
+              <div key={i} className="relative">
+                {f.previewUrl ? <img src={f.previewUrl} alt={f.name} className="h-16 w-16 rounded-lg object-cover" /> : <div className="flex h-16 w-28 items-center gap-2 rounded-lg bg-black/25 px-2 text-xs"><FileText className="h-5 w-5 shrink-0 text-red-300" /><span className="line-clamp-2 break-all">{f.name}</span></div>}
+                <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setPending((p) => p.filter((_, j) => j !== i))} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red-500 text-white"><X className="h-3 w-3" /></button>
+              </div>))}
+          </div>}
+
+          <form onSubmit={(e) => { e.preventDefault(); send(); }} className="relative flex items-end gap-1.5 border-t border-white/8 p-3">
+            {panel === "emoji" && <div className="absolute bottom-full left-3 z-20 mb-2"><EmojiPicker onPick={insertEmoji} /></div>}
+            {panel === "gif" && <div className="absolute bottom-full left-3 z-20 mb-2"><GifPicker onPick={sendGif} onUpload={() => { setPanel(null); fileRef.current?.click(); }} /></div>}
+            <input ref={fileRef} type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" onChange={(e) => { addFiles(Array.from(e.target.files || [])); e.target.value = ""; }} />
+            <button type="button" aria-label="Attach photo or PDF" title="Attach photo or PDF" onClick={() => fileRef.current?.click()} className="grid h-11 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/10 hover:text-white"><Paperclip className="h-5 w-5" /></button>
+            <button type="button" aria-label="Emoji" title="Emoji" aria-expanded={panel === "emoji"} onClick={() => setPanel(panel === "emoji" ? null : "emoji")} className={`grid h-11 w-10 shrink-0 place-items-center rounded-full transition hover:bg-white/10 hover:text-white ${panel === "emoji" ? "bg-white/10 text-white" : "text-muted-foreground"}`}><Smile className="h-5 w-5" /></button>
+            <button type="button" aria-label="GIF" title="GIF" aria-expanded={panel === "gif"} onClick={() => setPanel(panel === "gif" ? null : "gif")} className={`grid h-11 shrink-0 place-items-center rounded-full px-2 text-[11px] font-extrabold tracking-wide transition hover:bg-white/10 hover:text-white ${panel === "gif" ? "bg-white/10 text-white" : "text-muted-foreground"}`}>GIF</button>
+            <textarea ref={taRef} rows={1} value={text} maxLength={2000} onChange={(e) => onType(e.target.value)} onPaste={onPaste} onFocus={() => setPanel(null)} placeholder={pending.length ? "Add a caption (optional)…" : "Write a message… (you can paste images)"} aria-label="Message"
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
               className="max-h-36 min-h-11 flex-1 resize-none rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus:border-violet-400/60" />
-            <button type="submit" aria-label="Send" disabled={!text.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-600/30 transition hover:scale-105 disabled:opacity-40 disabled:hover:scale-100"><Send className="h-4 w-4" /></button>
+            <button type="submit" aria-label="Send" disabled={sending || (!text.trim() && !pending.length)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-600/30 transition hover:scale-105 disabled:opacity-40 disabled:hover:scale-100">{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button>
           </form>
+          {drag && <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-3xl border-2 border-dashed border-violet-400 bg-violet-600/20 backdrop-blur-sm"><p className="rounded-xl bg-black/50 px-4 py-2 font-semibold">Drop photos or PDFs to attach</p></div>}
         </div>
       </div>
     </div>

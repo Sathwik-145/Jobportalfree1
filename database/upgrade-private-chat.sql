@@ -241,3 +241,238 @@ GRANT EXECUTE ON FUNCTION public.chat_feature_ok(), public.chat_open(text, text,
   public.chat_send(text, text, text, text, text), public.chat_join(text, text, text, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.chat_create(text, text, text[]), public.chat_members(text), public.chat_set_member(text, text, text),
   public.chat_remove_member(text, text), public.chat_admin_list() TO authenticated;
+
+
+-- ================= Private chat v2: emoji, GIFs, images, PDFs, replies, reactions, live view for admins =================
+-- Safe to run more than once. Files are stored inside the database and can only be read through the functions below.
+DROP FUNCTION IF EXISTS public.chat_send(text, text, text, text, text);
+DROP FUNCTION IF EXISTS public.chat_messages(text, text, text, bigint);
+
+ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'text';
+ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS attachment jsonb;
+ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS reply_to bigint;
+ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS reactions jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS deleted boolean NOT NULL DEFAULT false;
+ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.private_chat_activity ADD COLUMN IF NOT EXISTS typing_until timestamptz;
+
+CREATE TABLE IF NOT EXISTS public.private_chat_files (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  chat_id uuid NOT NULL REFERENCES public.private_chats(id) ON DELETE CASCADE,
+  uploader_email text NOT NULL,
+  name text NOT NULL,
+  mime text NOT NULL,
+  size integer NOT NULL,
+  data text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS private_chat_files_chat_idx ON public.private_chat_files (chat_id, created_at);
+ALTER TABLE public.private_chat_files ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.private_chat_files FROM anon, authenticated;
+GRANT ALL ON public.private_chat_files TO service_role;
+
+CREATE OR REPLACE FUNCTION public.chat_person_name(p_chat uuid, p_email text) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT COALESCE(
+    (SELECT m.name FROM public.private_chat_members m WHERE m.chat_id = p_chat AND m.email = p_email AND m.name IS NOT NULL),
+    (SELECT x.sender_name FROM public.private_chat_messages x WHERE x.chat_id = p_chat AND x.sender_email = p_email ORDER BY x.id DESC LIMIT 1),
+    split_part(p_email, '@', 1));
+$$;
+REVOKE ALL ON FUNCTION public.chat_person_name(uuid, text) FROM PUBLIC, anon, authenticated;
+
+-- Reading messages also marks the person as online, adds up their time, and returns who is online / typing and any
+-- older messages that changed (reactions, deletions) since the last check.
+CREATE OR REPLACE FUNCTION public.chat_messages(p_slug text, p_password text, p_email text, p_after bigint DEFAULT 0, p_since timestamptz DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record; v jsonb; ch jsonb := '[]'::jsonb; onl jsonb; typ jsonb; v_me text := lower(trim(p_email));
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  INSERT INTO public.private_chat_activity (chat_id, email, seconds) VALUES (a.chat_id, v_me, 0)
+  ON CONFLICT (chat_id, email) DO UPDATE SET
+    seconds = private_chat_activity.seconds + CASE WHEN now() - private_chat_activity.last_seen <= interval '20 seconds'
+      THEN LEAST(extract(epoch FROM now() - private_chat_activity.last_seen)::int, 20) ELSE 0 END,
+    last_seen = now();
+  SELECT COALESCE(jsonb_agg(m ORDER BY m.id), '[]'::jsonb) INTO v FROM (
+    SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted
+    FROM public.private_chat_messages WHERE chat_id = a.chat_id AND id > COALESCE(p_after, 0) ORDER BY id DESC LIMIT 200) m;
+  IF p_since IS NOT NULL THEN
+    SELECT COALESCE(jsonb_agg(m ORDER BY m.id), '[]'::jsonb) INTO ch FROM (
+      SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted
+      FROM public.private_chat_messages WHERE chat_id = a.chat_id AND id <= COALESCE(p_after, 0) AND updated_at > p_since ORDER BY id DESC LIMIT 100) m;
+  END IF;
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('email', y.email, 'name', public.chat_person_name(a.chat_id, y.email))), '[]'::jsonb) INTO onl
+    FROM public.private_chat_activity y WHERE y.chat_id = a.chat_id AND y.last_seen > now() - interval '15 seconds';
+  SELECT COALESCE(jsonb_agg(public.chat_person_name(a.chat_id, y.email)), '[]'::jsonb) INTO typ
+    FROM public.private_chat_activity y WHERE y.chat_id = a.chat_id AND y.typing_until > now() AND y.email <> v_me;
+  RETURN jsonb_build_object('status', 'ok', 'messages', v, 'changed', ch, 'online', onl, 'typing', typ, 'now', now());
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chat_upload(p_slug text, p_password text, p_email text, p_file_name text, p_mime text, p_data text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record; v_me text := lower(trim(p_email)); v_id uuid;
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  IF p_mime NOT IN ('image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf') THEN RETURN jsonb_build_object('status', 'bad_file_type'); END IF;
+  IF p_data IS NULL OR length(p_data) < 20 OR length(p_data) > 3400000 THEN RETURN jsonb_build_object('status', 'file_too_big'); END IF;
+  IF left(p_data, 4000) !~ '^[A-Za-z0-9+/=]+$' THEN RETURN jsonb_build_object('status', 'bad_file'); END IF;
+  IF (SELECT count(*) FROM public.private_chat_files WHERE chat_id = a.chat_id AND uploader_email = v_me AND created_at > now() - interval '1 minute') >= 10 THEN
+    RETURN jsonb_build_object('status', 'slow_down'); END IF;
+  IF (SELECT COALESCE(sum(length(data)), 0) FROM public.private_chat_files WHERE chat_id = a.chat_id) + length(p_data) > 60000000 THEN
+    RETURN jsonb_build_object('status', 'chat_files_full'); END IF;
+  INSERT INTO public.private_chat_files (chat_id, uploader_email, name, mime, size, data)
+  VALUES (a.chat_id, v_me, left(regexp_replace(coalesce(nullif(trim(p_file_name), ''), 'file'), '[^A-Za-z0-9 ._()-]', '_', 'g'), 80), p_mime, (length(p_data) * 3 / 4)::int, p_data)
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('status', 'ok', 'file_id', v_id);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chat_file(p_slug text, p_password text, p_email text, p_file_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record; f record;
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  SELECT name, mime, data INTO f FROM public.private_chat_files WHERE id = p_file_id AND chat_id = a.chat_id;
+  IF NOT FOUND THEN RETURN jsonb_build_object('status', 'not_found'); END IF;
+  RETURN jsonb_build_object('status', 'ok', 'name', f.name, 'mime', f.mime, 'data', f.data);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chat_send(p_slug text, p_password text, p_email text, p_name text, p_body text,
+  p_kind text DEFAULT 'text', p_attachment jsonb DEFAULT NULL, p_reply_to bigint DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record; v_body text := trim(coalesce(p_body, '')); v_kind text := coalesce(p_kind, 'text'); v_att jsonb := NULL; v_fid text; f record; v_id bigint; v_reply bigint := p_reply_to;
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  IF v_kind NOT IN ('text', 'image', 'file', 'gif') THEN RETURN jsonb_build_object('status', 'bad_message'); END IF;
+  IF v_kind = 'text' AND (length(v_body) = 0 OR length(v_body) > 2000) THEN RETURN jsonb_build_object('status', 'bad_message'); END IF;
+  IF v_kind <> 'text' AND length(v_body) > 500 THEN RETURN jsonb_build_object('status', 'bad_message'); END IF;
+  IF (SELECT count(*) FROM public.private_chat_messages WHERE chat_id = a.chat_id AND sender_email = lower(trim(p_email)) AND created_at > now() - interval '1 minute') >= 30 THEN
+    RETURN jsonb_build_object('status', 'slow_down'); END IF;
+  IF v_kind IN ('image', 'file') THEN
+    v_fid := p_attachment->>'file_id';
+    IF v_fid IS NULL OR v_fid !~ '^[0-9a-fA-F-]{36}$' THEN RETURN jsonb_build_object('status', 'bad_attachment'); END IF;
+    SELECT id, name, mime, size INTO f FROM public.private_chat_files WHERE id = v_fid::uuid AND chat_id = a.chat_id;
+    IF NOT FOUND OR (v_kind = 'image' AND f.mime NOT LIKE 'image/%') OR (v_kind = 'file' AND f.mime <> 'application/pdf') THEN RETURN jsonb_build_object('status', 'bad_attachment'); END IF;
+    v_att := jsonb_build_object('file_id', f.id, 'name', f.name, 'mime', f.mime, 'size', f.size);
+  ELSIF v_kind = 'gif' THEN
+    IF coalesce(p_attachment->>'url', '') !~ '^https://(media[0-9]*|i)\.giphy\.com/[A-Za-z0-9_./%-]+$' THEN RETURN jsonb_build_object('status', 'bad_attachment'); END IF;
+    v_att := jsonb_build_object('url', p_attachment->>'url');
+  END IF;
+  IF v_reply IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.private_chat_messages WHERE id = v_reply AND chat_id = a.chat_id) THEN v_reply := NULL; END IF;
+  INSERT INTO public.private_chat_messages (chat_id, sender_name, sender_email, body, kind, attachment, reply_to)
+  VALUES (a.chat_id, left(trim(coalesce(nullif(p_name, ''), split_part(p_email, '@', 1))), 40), lower(trim(p_email)), v_body, v_kind, v_att, v_reply)
+  RETURNING id INTO v_id;
+  UPDATE public.private_chat_activity SET typing_until = NULL WHERE chat_id = a.chat_id AND email = lower(trim(p_email));
+  RETURN jsonb_build_object('status', 'ok', 'id', v_id);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chat_react(p_slug text, p_password text, p_email text, p_msg bigint, p_emoji text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record; m record; v_me text := lower(trim(p_email)); v_list jsonb; v_new jsonb;
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  IF p_emoji IS NULL OR length(p_emoji) < 1 OR length(p_emoji) > 16 THEN RETURN jsonb_build_object('status', 'bad_message'); END IF;
+  SELECT id, reactions INTO m FROM public.private_chat_messages WHERE id = p_msg AND chat_id = a.chat_id AND NOT deleted;
+  IF NOT FOUND THEN RETURN jsonb_build_object('status', 'bad_message'); END IF;
+  v_list := COALESCE(m.reactions -> p_emoji, '[]'::jsonb);
+  IF v_list ? v_me THEN
+    v_list := COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text(v_list) x WHERE x <> v_me), '[]'::jsonb);
+  ELSE
+    IF jsonb_array_length(v_list) = 0 AND (SELECT count(*) FROM jsonb_object_keys(m.reactions)) >= 12 THEN RETURN jsonb_build_object('status', 'bad_message'); END IF;
+    v_list := v_list || to_jsonb(v_me);
+  END IF;
+  IF jsonb_array_length(v_list) = 0 THEN v_new := m.reactions - p_emoji; ELSE v_new := jsonb_set(m.reactions, ARRAY[p_emoji], v_list, true); END IF;
+  UPDATE public.private_chat_messages SET reactions = v_new, updated_at = now() WHERE id = m.id;
+  RETURN jsonb_build_object('status', 'ok');
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chat_delete(p_slug text, p_password text, p_email text, p_msg bigint) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record;
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  UPDATE public.private_chat_messages SET deleted = true, body = '', attachment = NULL, reactions = '{}'::jsonb, updated_at = now()
+   WHERE id = p_msg AND chat_id = a.chat_id AND sender_email = lower(trim(p_email));
+  RETURN jsonb_build_object('status', 'ok');
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chat_typing(p_slug text, p_password text, p_email text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record;
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  UPDATE public.private_chat_activity SET typing_until = now() + interval '5 seconds' WHERE chat_id = a.chat_id AND email = lower(trim(p_email));
+  RETURN jsonb_build_object('status', 'ok');
+END $$;
+
+-- Admin: live overview. Shows who created chats, who joined, who is online right now and what is happening.
+-- The live view of a chat (chat_admin_messages) is read-only, and chat pages tell people that the site admin can monitor chats.
+CREATE OR REPLACE FUNCTION public.chat_admin_live() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(), 'admin') THEN RAISE EXCEPTION 'not_allowed'; END IF;
+  RETURN jsonb_build_object('now', now(),
+    'chats', COALESCE((SELECT jsonb_agg(r) FROM (
+      SELECT c.slug, c.created_at,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('email', y.email, 'name', public.chat_person_name(c.id, y.email), 'last_seen', y.last_seen))
+                  FROM public.private_chat_activity y WHERE y.chat_id = c.id AND y.last_seen > now() - interval '20 seconds'), '[]'::jsonb) AS online,
+        (SELECT count(*) FROM public.private_chat_messages x WHERE x.chat_id = c.id AND x.created_at > now() - interval '24 hours') AS messages_24h,
+        (SELECT max(x.created_at) FROM public.private_chat_messages x WHERE x.chat_id = c.id) AS last_message_at
+      FROM public.private_chats c
+      ORDER BY COALESCE((SELECT max(x.created_at) FROM public.private_chat_messages x WHERE x.chat_id = c.id), c.created_at) DESC LIMIT 60) r), '[]'::jsonb),
+    'events', COALESCE((SELECT jsonb_agg(e ORDER BY e.at DESC) FROM (
+      SELECT * FROM (
+        SELECT c.created_at AS at, 'created'::text AS type, c.slug AS slug, COALESCE(p.full_name, p.email, 'someone') AS who, p.email AS email, NULL::text AS detail
+          FROM public.private_chats c LEFT JOIN public.profiles p ON p.user_id = c.creator_id
+        UNION ALL
+        SELECT m.created_at, 'joined', c.slug, COALESCE(m.name, split_part(m.email, '@', 1)), m.email, NULL::text
+          FROM public.private_chat_members m JOIN public.private_chats c ON c.id = m.chat_id
+        UNION ALL
+        SELECT x.created_at, 'message', c.slug, x.sender_name, x.sender_email, x.kind
+          FROM public.private_chat_messages x JOIN public.private_chats c ON c.id = x.chat_id
+      ) u ORDER BY at DESC LIMIT 60) e), '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chat_admin_messages(p_slug text, p_after bigint DEFAULT 0, p_since timestamptz DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE c public.private_chats; v jsonb; ch jsonb := '[]'::jsonb; onl jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(), 'admin') THEN RAISE EXCEPTION 'not_allowed'; END IF;
+  SELECT * INTO c FROM public.private_chats WHERE slug = lower(p_slug);
+  IF NOT FOUND THEN RETURN jsonb_build_object('status', 'not_found'); END IF;
+  SELECT COALESCE(jsonb_agg(m ORDER BY m.id), '[]'::jsonb) INTO v FROM (
+    SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted
+    FROM public.private_chat_messages WHERE chat_id = c.id AND id > COALESCE(p_after, 0) ORDER BY id DESC LIMIT 200) m;
+  IF p_since IS NOT NULL THEN
+    SELECT COALESCE(jsonb_agg(m ORDER BY m.id), '[]'::jsonb) INTO ch FROM (
+      SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted
+      FROM public.private_chat_messages WHERE chat_id = c.id AND id <= COALESCE(p_after, 0) AND updated_at > p_since ORDER BY id DESC LIMIT 100) m;
+  END IF;
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('email', y.email, 'name', public.chat_person_name(c.id, y.email))), '[]'::jsonb) INTO onl
+    FROM public.private_chat_activity y WHERE y.chat_id = c.id AND y.last_seen > now() - interval '20 seconds';
+  RETURN jsonb_build_object('status', 'ok', 'messages', v, 'changed', ch, 'online', onl, 'now', now());
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chat_admin_file(p_file_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE f record;
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(), 'admin') THEN RAISE EXCEPTION 'not_allowed'; END IF;
+  SELECT name, mime, data INTO f FROM public.private_chat_files WHERE id = p_file_id;
+  IF NOT FOUND THEN RETURN jsonb_build_object('status', 'not_found'); END IF;
+  RETURN jsonb_build_object('status', 'ok', 'name', f.name, 'mime', f.mime, 'data', f.data);
+END $$;
+
+REVOKE ALL ON FUNCTION public.chat_messages(text, text, text, bigint, timestamptz), public.chat_upload(text, text, text, text, text, text),
+  public.chat_file(text, text, text, uuid), public.chat_send(text, text, text, text, text, text, jsonb, bigint),
+  public.chat_react(text, text, text, bigint, text), public.chat_delete(text, text, text, bigint), public.chat_typing(text, text, text),
+  public.chat_admin_live(), public.chat_admin_messages(text, bigint, timestamptz), public.chat_admin_file(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.chat_messages(text, text, text, bigint, timestamptz), public.chat_upload(text, text, text, text, text, text),
+  public.chat_file(text, text, text, uuid), public.chat_send(text, text, text, text, text, text, jsonb, bigint),
+  public.chat_react(text, text, text, bigint, text), public.chat_delete(text, text, text, bigint), public.chat_typing(text, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.chat_admin_live(), public.chat_admin_messages(text, bigint, timestamptz), public.chat_admin_file(uuid) TO authenticated;
