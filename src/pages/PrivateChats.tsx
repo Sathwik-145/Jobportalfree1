@@ -63,7 +63,7 @@ export default function PrivateChats() {
   if (!user) return shell(<div className="surface p-8 text-center"><h1 className="font-display text-2xl font-bold">Private chat</h1><p className="mt-2 text-muted-foreground">Sign in to create a chat.</p><Link to="/login" className="btn-pill btn-pill-accent mt-5 inline-flex h-11 text-sm">Sign in</Link></div>);
 
   return shell(<>
-    <PageHeader icon={Lock} eyebrow={feat.preview ? "Private chat · Preview" : "Private chat"} title="Chat privately with anyone" description="Give your chat a unique name and a password, then send the link and password. The other person opens it, creates a login and sees only that chat — not the rest of the website. Share emoji, GIFs, photos and PDFs. For safety, the site admin can monitor chats." />
+    <PageHeader icon={Lock} eyebrow={feat.preview ? "Private chat · Preview" : "Private chat"} title="Chat privately with anyone" description="Give your chat a unique name and a password, then send the link and password. The other person opens it, creates a login and sees only that chat — not the rest of the website. Share emoji, GIFs, photos and PDFs." />
     <form onSubmit={create} className="surface space-y-4 p-5">
       <h2 className="font-semibold">New chat</h2>
       <div>

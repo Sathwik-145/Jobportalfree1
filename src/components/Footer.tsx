@@ -31,6 +31,7 @@ const COLUMNS = [
       { to: "/start", label: "Quick start" },
       { to: "/chat", label: "JobBot AI chat" },
       { to: "/contact", label: "Contact us" },
+      { to: "/privacy", label: "Privacy" },
     ],
   },
 ];

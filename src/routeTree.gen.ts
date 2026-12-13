@@ -26,6 +26,7 @@ import { Route as JobAlertsRouteImport } from './routes/job-alerts'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MockInterviewsRouteImport } from './routes/mock-interviews'
 import { Route as MyApplicationsRouteImport } from './routes/my-applications'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as QuickStartRouteImport } from './routes/quick-start'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -202,6 +203,11 @@ const MockInterviewsRoute = MockInterviewsRouteImport.update({
 const MyApplicationsRoute = MyApplicationsRouteImport.update({
   id: '/my-applications',
   path: '/my-applications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -693,6 +699,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/mock-interviews': typeof MockInterviewsRoute
   '/my-applications': typeof MyApplicationsRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/quick-start': typeof QuickStartRoute
   '/register': typeof RegisterRoute
@@ -804,6 +811,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/mock-interviews': typeof MockInterviewsRoute
   '/my-applications': typeof MyApplicationsRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/quick-start': typeof QuickStartRoute
   '/register': typeof RegisterRoute
@@ -916,6 +924,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/mock-interviews': typeof MockInterviewsRoute
   '/my-applications': typeof MyApplicationsRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/quick-start': typeof QuickStartRoute
   '/register': typeof RegisterRoute
@@ -1029,6 +1038,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/mock-interviews'
     | '/my-applications'
+    | '/privacy'
     | '/profile'
     | '/quick-start'
     | '/register'
@@ -1140,6 +1150,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/mock-interviews'
     | '/my-applications'
+    | '/privacy'
     | '/profile'
     | '/quick-start'
     | '/register'
@@ -1251,6 +1262,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/mock-interviews'
     | '/my-applications'
+    | '/privacy'
     | '/profile'
     | '/quick-start'
     | '/register'
@@ -1363,6 +1375,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MockInterviewsRoute: typeof MockInterviewsRoute
   MyApplicationsRoute: typeof MyApplicationsRoute
+  PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   QuickStartRoute: typeof QuickStartRoute
   RegisterRoute: typeof RegisterRoute
@@ -1547,6 +1560,13 @@ declare module '@tanstack/react-router' {
       path: '/my-applications'
       fullPath: '/my-applications'
       preLoaderRoute: typeof MyApplicationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -2280,6 +2300,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MockInterviewsRoute: MockInterviewsRoute,
   MyApplicationsRoute: MyApplicationsRoute,
+  PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   QuickStartRoute: QuickStartRoute,
   RegisterRoute: RegisterRoute,

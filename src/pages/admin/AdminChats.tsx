@@ -77,7 +77,7 @@ export default function AdminChats() {
   const [tab, setTab] = useState<"live" | "chats">("live");
   return (
     <div className="space-y-5">
-      <PageHeader icon={Lock} eyebrow="Admin" title="Private chats" description="Watch who is creating and using private chats, live. People are told in the chat that the site admin can monitor chats." />
+      <PageHeader icon={Lock} eyebrow="Admin" title="Private chats" description="Watch who is creating and using private chats, live. The Privacy page tells people that the administrator can view chat activity and messages for safety." />
       <div role="tablist" className="inline-flex rounded-xl bg-muted p-1 text-sm font-semibold">
         {([["live", "Live"], ["chats", "All chats"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`rounded-lg px-4 py-1.5 transition ${tab === id ? "bg-background shadow" : "text-muted-foreground"}`}>{label}</button>))}
