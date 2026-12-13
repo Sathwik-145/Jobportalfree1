@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Bell, BellOff, CornerUpLeft, Download, Eye, EyeOff, FileText, Loader2, Lock, MessageCircle, Paperclip, Send, ShieldCheck, Smile, Trash2, UserPlus, LogIn, LogOut, X } from "lucide-react";
+import { ArrowDown, Bell, ChevronDown, BellOff, CornerUpLeft, Download, Eye, EyeOff, FileText, Loader2, Lock, MessageCircle, Paperclip, Send, ShieldCheck, Smile, Trash2, UserPlus, LogIn, LogOut, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import EmojiPicker, { QUICK_REACTIONS } from "@/components/chat/EmojiPicker";
 import GifPicker from "@/components/chat/GifPicker";
 import { ChatImage, PdfCard, RichText } from "@/components/chat/Attachment";
 import {
-  MAX_ATTACHMENTS, deleteMessage, exportText, fetchMessages, getFile, joinChat, mergeMessages, openChat, prepareFile, reactTo, sendMessage, sendTyping, statusText, uploadFile,
+  MAX_ATTACHMENTS, deleteMessage, exportText, fetchMessages, fetchPeople, lastSeenText, type RosterPerson, getFile, joinChat, mergeMessages, openChat, prepareFile, reactTo, sendMessage, sendTyping, statusText, uploadFile,
   type ChatCreds, type ChatMessage, type ChatPerson, type PreparedFile,
 } from "@/lib/privateChat";
 
@@ -60,6 +60,7 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [online, setOnline] = useState<ChatPerson[]>([]);
+  const [roster, setRoster] = useState<RosterPerson[]>([]);
   const [typing, setTyping] = useState<string[]>([]);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [pending, setPending] = useState<PreparedFile[]>([]);
@@ -125,6 +126,13 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   useEffect(() => { const el = listRef.current; if (el && stick.current) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [messages.length, pending.length]);
   const onScroll = () => { const el = listRef.current; if (!el) return; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; if (stick.current) setUnseen(0); };
   const toBottom = () => { const el = listRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); stick.current = true; setUnseen(0); };
+  useEffect(() => {
+    if (!creds || panel !== "people") return;
+    let stop = false;
+    const run = async () => { const r = await fetchPeople(creds); if (!stop && r.status === "ok") setRoster(r.people || []); };
+    run(); const t = setInterval(run, 5000);
+    return () => { stop = true; clearInterval(t); };
+  }, [creds, panel]);
   useEffect(() => { try { localStorage.setItem("chat-sound", sound ? "1" : "0"); } catch { /* ignore */ } }, [sound]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setPanel(null); setActive(null); setReplyTo(null); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, []);
 
@@ -256,16 +264,20 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
         <div className="chat-glass relative flex min-h-0 flex-1 flex-col overflow-hidden sm:rounded-3xl">
           <header className="flex items-center gap-3 border-b border-white/8 px-4 py-3">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white"><MessageCircle className="h-5 w-5" /></div>
-            <div className="min-w-0 flex-1"><h1 className="truncate font-display text-base font-bold leading-tight">{title}</h1>
-              <button type="button" onClick={() => setPanel(panel === "people" ? null : "people")} className="flex max-w-full items-center gap-1.5 truncate text-xs text-muted-foreground hover:text-white" aria-expanded={panel === "people"}>
-                <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" /> {online.length || 1} online · you are {creds.name || creds.email}</button></div>
+            <button type="button" onClick={() => setPanel(panel === "people" ? null : "people")} aria-expanded={panel === "people"} aria-label="Show people in this chat" className="min-w-0 flex-1 rounded-lg text-left transition hover:bg-white/5">
+              <h1 className="flex items-center gap-1.5 truncate font-display text-base font-bold leading-tight"><span className="truncate">{title}</span><ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition ${panel === "people" ? "rotate-180" : ""}`} /></h1>
+              <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground"><span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" /> {online.length || 1} online · tap to see everyone</p>
+            </button>
             <button type="button" onClick={() => setSound((v) => !v)} aria-label={sound ? "Mute message sound" : "Turn on message sound"} title={sound ? "Sound on" : "Sound off"} className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white">{sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}</button>
             <button type="button" onClick={saveChat} aria-label="Save chat as a text file" title="Save chat" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Download className="h-4 w-4" /></button>
             <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-white" onClick={() => { forgetSession(slug); setCreds(null); setPassword(""); }}><LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Leave</span></Button>
           </header>
-          {panel === "people" && <div className="absolute left-4 top-16 z-20 w-64 rounded-2xl border border-white/10 bg-[hsl(232_28%_12%)] p-3 shadow-2xl">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Online now</p>
-            <ul className="space-y-1.5">{(online.length ? online : [{ email: myEmail, name: creds.name || creds.email }]).map((p) => <li key={p.email} className="flex items-center gap-2 text-sm"><Avatar name={p.name} email={p.email} size={24} /><span className="truncate">{p.name}{p.email === myEmail ? " (you)" : ""}</span><span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-400" /></li>)}</ul></div>}
+          {panel === "people" && <div className="absolute left-3 right-3 top-16 z-20 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/10 bg-[hsl(232_28%_12%)] p-3 shadow-2xl sm:right-auto sm:w-80" role="dialog" aria-label="People in this chat">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">People in {title}</p>
+            <ul className="space-y-2">{(roster.length ? roster : [{ email: myEmail, name: creds.name || creds.email, last_seen: null, online: true }]).map((p) => (
+              <li key={p.email} className="flex items-center gap-2.5 text-sm"><span className="relative"><Avatar name={p.name} email={p.email} size={32} /><span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[hsl(232_28%_12%)] ${p.online ? "bg-emerald-400" : "bg-zinc-500"}`} /></span>
+                <span className="min-w-0 flex-1"><b className="block truncate">{p.name}{p.email === myEmail ? " (you)" : ""}</b>
+                  <span className={`block truncate text-xs ${p.online ? "text-emerald-400" : "text-muted-foreground"}`}>{p.email === myEmail ? "Online" : lastSeenText(p.last_seen, p.online)}</span></span></li>))}</ul></div>}
 
           <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-4" aria-live="polite" onClick={() => { setActive(null); if (panel === "people") setPanel(null); }}>
             {!messages.length && <div className="grid h-full place-items-center text-center"><div><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-white/5"><MessageCircle className="h-6 w-6 text-violet-300" /></div><p className="font-semibold">No messages yet</p><p className="text-sm text-muted-foreground">Say hello, send a photo, a PDF, a GIF or an emoji 👋</p></div></div>}

@@ -192,3 +192,20 @@ export function exportText(title: string, list: ChatMessage[]) {
   const what = (m: ChatMessage) => (m.deleted ? "(message deleted)" : m.kind === "image" ? `[image ${m.attachment?.name || ""}] ${m.body}` : m.kind === "file" ? `[PDF ${m.attachment?.name || ""}] ${m.body}` : m.kind === "gif" ? `[GIF] ${m.body}` : m.body);
   return `${title}\n${"=".repeat(title.length)}\n\n` + list.map((m) => `[${new Date(m.at).toLocaleString()}] ${m.name}: ${what(m)}`).join("\n");
 }
+
+export type RosterPerson = { email: string; name: string; last_seen: string | null; online: boolean };
+export async function fetchPeople(c: ChatCreds): Promise<{ status: string; people?: RosterPerson[]; now?: string }> {
+  const { data, error } = await rpc("chat_people", { p_slug: c.slug, p_password: c.password, p_email: c.email });
+  return error ? { status: "error" } : data;
+}
+/** "Online", "Last seen today at 3:45 PM", "Last seen yesterday at 9:10 AM", "Last seen 13 Dec 2026 at 3:45 PM". */
+export function lastSeenText(iso: string | null | undefined, online: boolean, now: Date = new Date()): string {
+  if (online) return "Online";
+  if (!iso) return "Not opened yet";
+  const d = new Date(iso);
+  const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return `Last seen today at ${t}`;
+  if (d.toDateString() === y.toDateString()) return `Last seen yesterday at ${t}`;
+  return `Last seen ${d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })} at ${t}`;
+}

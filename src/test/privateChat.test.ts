@@ -47,3 +47,15 @@ describe("chat attachments and helpers", () => {
     expect(t).toContain("team"); expect(t).toContain("[PDF cv.pdf]"); expect(t).toContain("(message deleted)");
   });
 });
+
+import { lastSeenText } from "@/lib/privateChat";
+describe("last seen text", () => {
+  const now = new Date(2026, 11, 13, 15, 0);
+  it("says Online when online", () => expect(lastSeenText(null, true, now)).toBe("Online"));
+  it("handles never opened", () => expect(lastSeenText(null, false, now)).toBe("Not opened yet"));
+  it("says today / yesterday / a full date", () => {
+    expect(lastSeenText(new Date(2026, 11, 13, 9, 5).toISOString(), false, now)).toMatch(/^Last seen today at /);
+    expect(lastSeenText(new Date(2026, 11, 12, 21, 0).toISOString(), false, now)).toMatch(/^Last seen yesterday at /);
+    expect(lastSeenText(new Date(2026, 10, 2, 8, 0).toISOString(), false, now)).toMatch(/^Last seen .*2026 at /);
+  });
+});

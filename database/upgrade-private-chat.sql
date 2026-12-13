@@ -480,3 +480,21 @@ GRANT EXECUTE ON FUNCTION public.chat_messages(text, text, text, bigint, timesta
   public.chat_file(text, text, text, uuid), public.chat_send(text, text, text, text, text, text, jsonb, bigint),
   public.chat_react(text, text, text, bigint, text), public.chat_delete(text, text, text, bigint), public.chat_typing(text, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.chat_admin_live(), public.chat_admin_messages(text, bigint, timestamptz), public.chat_admin_file(uuid) TO authenticated;
+
+
+-- Everyone in a chat with when they were last seen (shown when someone taps the chat name).
+CREATE OR REPLACE FUNCTION public.chat_people(p_slug text, p_password text, p_email text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record;
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  RETURN jsonb_build_object('status', 'ok', 'now', now(), 'people', COALESCE((SELECT jsonb_agg(r ORDER BY r.online DESC, r.last_seen DESC NULLS LAST) FROM (
+    SELECT u.e AS email, public.chat_person_name(a.chat_id, u.e) AS name, y.last_seen, COALESCE(y.last_seen > now() - interval '15 seconds', false) AS online
+    FROM (SELECT m.email AS e FROM public.private_chat_members m WHERE m.chat_id = a.chat_id
+          UNION SELECT z.email FROM public.private_chat_activity z WHERE z.chat_id = a.chat_id
+          UNION SELECT x.sender_email FROM public.private_chat_messages x WHERE x.chat_id = a.chat_id) u
+    LEFT JOIN public.private_chat_activity y ON y.chat_id = a.chat_id AND y.email = u.e) r), '[]'::jsonb));
+END $$;
+REVOKE ALL ON FUNCTION public.chat_people(text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.chat_people(text, text, text) TO anon, authenticated;
