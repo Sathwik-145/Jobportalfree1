@@ -66,7 +66,19 @@ describe("chat admin switches", () => {
     const keys = CHAT_OPTION_GROUPS.flatMap((g) => g.items.map((i) => i.key));
     expect(new Set(keys).size).toBe(keys.length);
     for (const k of keys) expect(CHAT_OPTION_DEFAULTS[k]).toBe(true);
-    expect(Object.keys(CHAT_OPTION_DEFAULTS).sort()).toEqual([...keys].sort());
+    expect(Object.keys(CHAT_OPTION_DEFAULTS).filter((k) => k !== "lock_minutes").sort()).toEqual([...keys].sort());
   });
   it("explains disabled and owner errors", () => { expect(statusText("disabled")).toMatch(/admin/i); expect(statusText("not_owner")).toMatch(/made this chat/); });
+});
+
+import { clampLockMinutes, isIdleTooLong, slugFromInput, splitMentions } from "@/lib/privateChat";
+describe("auto-lock and chat home helpers", () => {
+  it("clamps lock minutes to 1-240 and falls back to 3", () => { expect(clampLockMinutes(0)).toBe(1); expect(clampLockMinutes(999)).toBe(240); expect(clampLockMinutes("7")).toBe(7); expect(clampLockMinutes("x")).toBe(3); });
+  it("knows when a chat has been idle too long", () => { expect(isIdleTooLong(0, 119_000, 2)).toBe(false); expect(isIdleTooLong(0, 120_000, 2)).toBe(true); expect(isIdleTooLong(0, 9e9, 0)).toBe(false); });
+  it("reads a chat name from a link or text", () => { expect(slugFromInput("https://site.dev/c/sa123")).toBe("sa123"); expect(slugFromInput("  My Chat ")).toBe("my-chat"); });
+  it("finds @mentions and marks the reader's own", () => {
+    const p = splitMentions("hi @Priya and @bob!", "Priya Sharma");
+    expect(p.filter((x) => x.mention).map((x) => [x.text, x.mine])).toEqual([["@Priya", true], ["@bob", false]]);
+    expect(p.map((x) => x.text).join("")).toBe("hi @Priya and @bob!");
+  });
 });

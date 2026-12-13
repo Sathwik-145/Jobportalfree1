@@ -259,6 +259,8 @@ ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS reply_to bigin
 ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS reactions jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS deleted boolean NOT NULL DEFAULT false;
 ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS pinned boolean NOT NULL DEFAULT false;
+ALTER TABLE public.private_chat_messages ADD COLUMN IF NOT EXISTS edited boolean NOT NULL DEFAULT false;
 ALTER TABLE public.private_chat_activity ADD COLUMN IF NOT EXISTS typing_until timestamptz;
 
 CREATE TABLE IF NOT EXISTS public.private_chat_files (
@@ -299,11 +301,11 @@ BEGIN
       THEN LEAST(extract(epoch FROM now() - private_chat_activity.last_seen)::int, 20) ELSE 0 END,
     last_seen = now();
   SELECT COALESCE(jsonb_agg(m ORDER BY m.id), '[]'::jsonb) INTO v FROM (
-    SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted
+    SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted, pinned, edited
     FROM public.private_chat_messages WHERE chat_id = a.chat_id AND id > COALESCE(p_after, 0) ORDER BY id DESC LIMIT 200) m;
   IF p_since IS NOT NULL THEN
     SELECT COALESCE(jsonb_agg(m ORDER BY m.id), '[]'::jsonb) INTO ch FROM (
-      SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted
+      SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted, pinned, edited
       FROM public.private_chat_messages WHERE chat_id = a.chat_id AND id <= COALESCE(p_after, 0) AND updated_at > p_since ORDER BY id DESC LIMIT 100) m;
   END IF;
   SELECT COALESCE(jsonb_agg(jsonb_build_object('email', y.email, 'name', public.chat_person_name(a.chat_id, y.email))), '[]'::jsonb) INTO onl
@@ -458,11 +460,11 @@ BEGIN
   SELECT * INTO c FROM public.private_chats WHERE slug = lower(p_slug);
   IF NOT FOUND THEN RETURN jsonb_build_object('status', 'not_found'); END IF;
   SELECT COALESCE(jsonb_agg(m ORDER BY m.id), '[]'::jsonb) INTO v FROM (
-    SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted
+    SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted, pinned, edited
     FROM public.private_chat_messages WHERE chat_id = c.id AND id > COALESCE(p_after, 0) ORDER BY id DESC LIMIT 200) m;
   IF p_since IS NOT NULL THEN
     SELECT COALESCE(jsonb_agg(m ORDER BY m.id), '[]'::jsonb) INTO ch FROM (
-      SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted
+      SELECT id, sender_name AS name, sender_email AS email, body, created_at AS at, kind, attachment, reply_to, reactions, deleted, pinned, edited
       FROM public.private_chat_messages WHERE chat_id = c.id AND id <= COALESCE(p_after, 0) AND updated_at > p_since ORDER BY id DESC LIMIT 100) m;
   END IF;
   SELECT COALESCE(jsonb_agg(jsonb_build_object('email', y.email, 'name', public.chat_person_name(c.id, y.email))), '[]'::jsonb) INTO onl
@@ -608,3 +610,36 @@ REVOKE ALL ON FUNCTION public.chat_create_from(text, text, text, text, text, tex
   public.chat_owner_add(text, text, text, text, text, text), public.chat_owner_remove(text, text, text, text), public.chat_owner_password(text, text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.chat_create_from(text, text, text, text, text, text[]), public.chat_owner_info(text, text, text),
   public.chat_owner_add(text, text, text, text, text, text), public.chat_owner_remove(text, text, text, text), public.chat_owner_password(text, text, text, text) TO anon, authenticated;
+
+
+-- ================= Chat v4: pin and edit messages =================
+-- The chat owner pins a message to the top. People can edit their own text messages.
+CREATE OR REPLACE FUNCTION public.chat_pin(p_slug text, p_password text, p_email text, p_msg bigint, p_pin boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record;
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  IF NOT public.chat_opt('pins') THEN RETURN jsonb_build_object('status', 'disabled'); END IF;
+  IF NOT public.chat_is_owner(a.chat_id, p_email) THEN RETURN jsonb_build_object('status', 'not_owner'); END IF;
+  IF p_pin THEN UPDATE public.private_chat_messages SET pinned = false, updated_at = now() WHERE chat_id = a.chat_id AND pinned AND id <> p_msg; END IF;
+  UPDATE public.private_chat_messages SET pinned = coalesce(p_pin, false), updated_at = now() WHERE id = p_msg AND chat_id = a.chat_id AND NOT deleted;
+  RETURN jsonb_build_object('status', 'ok');
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chat_edit(p_slug text, p_password text, p_email text, p_msg bigint, p_body text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
+DECLARE a record; v_body text := trim(coalesce(p_body, ''));
+BEGIN
+  SELECT * INTO a FROM public.chat_auth(p_slug, p_password, p_email);
+  IF a.status <> 'ok' THEN RETURN jsonb_build_object('status', a.status); END IF;
+  IF NOT public.chat_opt('edit') THEN RETURN jsonb_build_object('status', 'disabled'); END IF;
+  IF length(v_body) = 0 OR length(v_body) > 2000 THEN RETURN jsonb_build_object('status', 'bad_message'); END IF;
+  UPDATE public.private_chat_messages SET body = v_body, edited = true, updated_at = now()
+   WHERE id = p_msg AND chat_id = a.chat_id AND sender_email = lower(trim(p_email)) AND kind = 'text' AND NOT deleted AND created_at > now() - interval '1 day';
+  IF NOT FOUND THEN RETURN jsonb_build_object('status', 'bad_message'); END IF;
+  RETURN jsonb_build_object('status', 'ok');
+END $$;
+
+REVOKE ALL ON FUNCTION public.chat_pin(text, text, text, bigint, boolean), public.chat_edit(text, text, text, bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.chat_pin(text, text, text, bigint, boolean), public.chat_edit(text, text, text, bigint, text) TO anon, authenticated;

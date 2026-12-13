@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, Bell, Home, Plus, Settings2, ChevronDown, BellOff, CornerUpLeft, Download, Eye, EyeOff, FileText, Loader2, Lock, MessageCircle, Paperclip, Send, ShieldCheck, Smile, Trash2, UserPlus, LogIn, LogOut, X } from "lucide-react";
+import { ArrowDown, Bell, KeyRound, Pencil, Pin, PinOff, Search, Home, Plus, Settings2, ChevronDown, BellOff, CornerUpLeft, Download, Eye, EyeOff, FileText, Loader2, Lock, MessageCircle, Paperclip, Send, ShieldCheck, Smile, Trash2, UserPlus, LogIn, LogOut, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import EmojiPicker, { QUICK_REACTIONS } from "@/components/chat/EmojiPicker";
@@ -7,7 +7,7 @@ import GifPicker from "@/components/chat/GifPicker";
 import { ManagePeopleDialog, NewChannelDialog } from "@/components/chat/ChatTools";
 import { ChatImage, PdfCard, RichText } from "@/components/chat/Attachment";
 import {
-  MAX_ATTACHMENTS, ownerInfo, useChatOptions, deleteMessage, exportText, fetchMessages, fetchPeople, lastSeenText, type RosterPerson, getFile, joinChat, mergeMessages, openChat, prepareFile, reactTo, sendMessage, sendTyping, statusText, uploadFile,
+  MAX_ATTACHMENTS, editMessage, isIdleTooLong, pinMessage, ownerInfo, useChatOptions, deleteMessage, exportText, fetchMessages, fetchPeople, lastSeenText, type RosterPerson, getFile, joinChat, mergeMessages, openChat, prepareFile, reactTo, sendMessage, sendTyping, statusText, uploadFile,
   type ChatCreds, type ChatMessage, type ChatPerson, type PreparedFile,
 } from "@/lib/privateChat";
 
@@ -61,6 +61,11 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const opts = useChatOptions();
+  const [lockedNote, setLockedNote] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const lastActive = useRef(Date.now());
   const [dialog, setDialog] = useState<"new" | "manage" | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [online, setOnline] = useState<ChatPerson[]>([]);
@@ -80,13 +85,32 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
     const r = await openChat(c);
     setBusy(false);
     if (r.status !== "ok") { setError(r.status === "error" ? statusText("") : statusText(r.status)); forgetSession(slug); return false; }
-    keepSession(c); keepMe(slug, c.email, c.name); setRemembered(true);
+    keepSession(c); keepMe(slug, c.email, c.name); setRemembered(true); setLockedNote(false);
     lastId.current = 0; setMessages([]); setTitle(r.title || slug); setCreds(c);
     return true;
   }, [slug]);
 
   // Same tab, after a refresh: go straight back in.
   useEffect(() => { if (saved.password && saved.email) enter({ slug, password: saved.password, email: saved.email, name: saved.name || me.name || "" }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+
+  const lock = useCallback(() => {
+    forgetSession(slug); setCreds(null); setMessages([]); setPending([]); setText(""); setReplyTo(null); setEditing(null); setPanel(null); setDialog(null);
+    setPassword(""); setError(""); setSearchOpen(false); setQuery(""); setLockedNote(true); lastId.current = 0;
+  }, [slug]);
+  const lockRef = useRef(lock); lockRef.current = lock;
+  useEffect(() => {
+    if (!creds) return;
+    lastActive.current = Date.now();
+    const bump = () => { lastActive.current = Date.now(); };
+    const evs = ["pointerdown", "keydown", "mousemove", "touchstart", "wheel", "scroll"];
+    evs.forEach((e) => window.addEventListener(e, bump, { passive: true, capture: true }));
+    const check = () => { const o = optsRef.current; if (o.auto_lock && isIdleTooLong(lastActive.current, Date.now(), o.lock_minutes)) lockRef.current(); };
+    const t = setInterval(check, 5000);
+    const onVis = () => { if (document.visibilityState === "visible") check(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { evs.forEach((e) => window.removeEventListener(e, bump, { capture: true } as EventListenerOptions)); clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
+  }, [creds]);
+  useEffect(() => { if (creds) ownerInfo(creds).then((o) => setIsOwner(!!o.owner)); }, [creds]);
 
   const beep = useCallback(() => {
     try {
@@ -176,6 +200,13 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   const send = async () => {
     if (!creds || sending) return;
     const caption = text.trim();
+    if (editing) {
+      if (!caption) return;
+      setSending(true); setError("");
+      const st = await editMessage(creds, editing.id, caption);
+      if (st !== "ok") setError(statusText(st)); else { setEditing(null); setText(""); requestAnimationFrame(resize); }
+      setSending(false); await poll(true); return;
+    }
     if (!pending.length && !caption) return;
     setSending(true); setError(""); setPanel(null);
     const reply = replyTo?.id ?? null;
@@ -206,6 +237,7 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   };
   const react = async (m: ChatMessage, e: string) => { if (!creds) return; setActive(null); const st = await reactTo(creds, m.id, e); if (st !== "ok") setError(statusText(st)); await poll(true); };
   const remove = async (m: ChatMessage) => { if (!creds) return; setActive(null); const st = await deleteMessage(creds, m.id); if (st !== "ok") setError(statusText(st)); await poll(true); };
+  const pin = async (m: ChatMessage, on: boolean) => { if (!creds) return; setActive(null); const st = await pinMessage(creds, m.id, on); if (st !== "ok") setError(statusText(st)); await poll(true); };
   const saveChat = () => {
     const url = URL.createObjectURL(new Blob([exportText(title, messages)], { type: "text/plain" }));
     const a = document.createElement("a"); a.href = url; a.download = `${slug}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -214,7 +246,7 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   if (!creds) return (
     <div className="chat-aurora dark fixed inset-0 z-[300] overflow-y-auto text-foreground">
       <div className="flex min-h-full items-center justify-center p-4">
-        {opts.home_button && <a href="/" className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur hover:bg-white/20"><Home className="h-4 w-4" /> Home</a>}
+        {opts.home_button && <a href="/c" className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur hover:bg-white/20"><Home className="h-4 w-4" /> Home</a>}
         <form onSubmit={submitGate} className="chat-glass chat-pop w-full max-w-md space-y-5 rounded-3xl p-7">
           <div className="text-center">
             <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-violet-600/30"><MessageCircle className="h-7 w-7" /></div>
@@ -250,6 +282,8 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
             <button type="button" aria-label={showPw ? "Hide password" : "Show password"} onClick={() => setShowPw((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-white">{showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
           </div></div>
 
+          {lockedNote && <p className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200"><KeyRound className="mt-0.5 h-4 w-4 shrink-0" /> The chat locked itself because it was idle. Enter your password to open it again.</p>}
+          {opts.auto_lock && (mode === "create" && !remembered) && <p className="flex items-start gap-2 rounded-xl bg-white/5 p-3 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" /> For your safety this chat locks itself after <b className="text-white">{opts.lock_minutes} minute{opts.lock_minutes === 1 ? "" : "s"}</b> without activity. You will type your password again to open it, so remember it.</p>}
           {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
           <Button type="submit" disabled={busy} className="h-11 w-full gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-95">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />} {mode === "create" && !remembered ? "Create login & enter chat" : "Open chat"}
@@ -264,6 +298,9 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
   const myEmail = creds.email.toLowerCase();
   const byId = new Map(messages.map((m) => [m.id, m] as const));
   const snippet = (m?: ChatMessage) => (!m ? "Original message" : m.deleted ? "Deleted message" : m.kind === "image" ? "📷 Photo" : m.kind === "file" ? `📄 ${m.attachment?.name || "PDF"}` : m.kind === "gif" ? "GIF" : m.body.slice(0, 80));
+  const q = query.trim().toLowerCase();
+  const shown = q ? messages.filter((m) => !m.deleted && (m.body.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) || (m.attachment?.name || "").toLowerCase().includes(q))) : messages;
+  const pinnedMsg = messages.find((m) => m.pinned && !m.deleted);
   const someoneTyping = opts.typing && typing.length ? (typing.length === 1 ? `${typing[0]} is typing…` : `${typing.slice(0, 2).join(" and ")} are typing…`) : "";
   return (
     <div className="chat-aurora dark fixed inset-0 z-[300] text-foreground" onDragOver={(e) => { e.preventDefault(); if (opts.paste) setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }} onDrop={onDrop}>
@@ -275,12 +312,16 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
               <h1 className="flex items-center gap-1.5 truncate font-display text-base font-bold leading-tight"><span className="truncate">{title}</span><ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition ${panel === "people" ? "rotate-180" : ""}`} /></h1>
               <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground"><span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" /> {online.length || 1} online{opts.people ? " · tap to see everyone" : ""}</p>
             </button>
-            {opts.home_button && <a href="/" aria-label="Back to the website" title="Home" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Home className="h-4 w-4" /></a>}
+            {opts.search && <button type="button" onClick={() => { setSearchOpen((v) => !v); setQuery(""); }} aria-label="Search in chat" title="Search" aria-pressed={searchOpen} className={`rounded-lg p-2 hover:bg-white/10 hover:text-white ${searchOpen ? "bg-white/10 text-white" : "text-muted-foreground"}`}><Search className="h-4 w-4" /></button>}
+            {opts.auto_lock && <button type="button" onClick={lock} aria-label="Lock chat now" title="Lock now" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Lock className="h-4 w-4" /></button>}
+            {opts.home_button && <a href="/c" aria-label="Chat home" title="Chat home" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Home className="h-4 w-4" /></a>}
             {opts.create_channels && <button type="button" onClick={() => setDialog("new")} aria-label="Create a new channel" title="New channel" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Plus className="h-4 w-4" /></button>}
             {opts.sound && <button type="button" onClick={() => setSound((v) => !v)} aria-label={sound ? "Mute message sound" : "Turn on message sound"} title={sound ? "Sound on" : "Sound off"} className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white">{sound ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}</button>}
             {opts.save_chat && <button type="button" onClick={saveChat} aria-label="Save chat as a text file" title="Save chat" className="rounded-lg p-2 text-muted-foreground hover:bg-white/10 hover:text-white"><Download className="h-4 w-4" /></button>}
             <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-white" onClick={() => { forgetSession(slug); setCreds(null); setPassword(""); }}><LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Leave</span></Button>
           </header>
+          {searchOpen && opts.search && <div className="flex items-center gap-2 border-b border-white/8 px-4 py-2"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search messages, names, files…" aria-label="Search messages" className="h-8 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" /><span className="text-xs text-muted-foreground">{query.trim() ? `${shown.length} found` : ""}</span><button type="button" aria-label="Close search" onClick={() => { setSearchOpen(false); setQuery(""); }}><X className="h-4 w-4" /></button></div>}
+          {pinnedMsg && opts.pins && <div className="flex items-center gap-2 border-b border-white/8 bg-amber-400/[0.07] px-4 py-1.5 text-xs"><Pin className="h-3.5 w-3.5 shrink-0 text-amber-300" /><button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => document.getElementById(`msg-${pinnedMsg.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}><b>{pinnedMsg.name}:</b> {snippet(pinnedMsg)}</button>{isOwner && <button type="button" aria-label="Unpin" onClick={() => pin(pinnedMsg, false)}><PinOff className="h-3.5 w-3.5" /></button>}</div>}
           {panel === "people" && opts.people && <div className="absolute left-3 right-3 top-16 z-20 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/10 bg-[hsl(232_28%_12%)] p-3 shadow-2xl sm:right-auto sm:w-80" role="dialog" aria-label="People in this chat">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">People in {title}</p>
             <ul className="space-y-2">{(roster.length ? roster : [{ email: myEmail, name: creds.name || creds.email, last_seen: null, online: true }]).map((p) => (
@@ -291,35 +332,38 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
 
           <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-4" aria-live="polite" onClick={() => { setActive(null); if (panel === "people") setPanel(null); }}>
             {!messages.length && <div className="grid h-full place-items-center text-center"><div><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-white/5"><MessageCircle className="h-6 w-6 text-violet-300" /></div><p className="font-semibold">No messages yet</p><p className="text-sm text-muted-foreground">Say hello, send a photo, a PDF, a GIF or an emoji 👋</p></div></div>}
-            {messages.map((m) => {
+            {q && !shown.length && <p className="py-10 text-center text-sm text-muted-foreground">No messages match “{query}”.</p>}
+            {shown.map((m) => {
               const mine = m.email === myEmail;
               const d = dayLabel(m.at); const newDay = d !== lastDay; const newWho = newDay || m.email !== lastWho;
               lastDay = d; lastWho = m.email;
               const reacts = Object.entries(m.reactions || {}).filter(([, v]) => v.length);
-              const q = m.reply_to ? byId.get(m.reply_to) : undefined;
+              const rq = m.reply_to ? byId.get(m.reply_to) : undefined;
               return (
-                <div key={m.id}>
+                <div key={m.id} id={`msg-${m.id}`}>
                   {newDay && <p className="my-3 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><span className="rounded-full bg-white/5 px-3 py-1">{d}</span></p>}
                   <div className={`chat-pop group relative flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${newWho ? "mt-3" : "mt-0.5"}`}>
                     {!mine && (newWho ? <Avatar name={m.name} email={m.email} /> : <span className="w-8 shrink-0" />)}
                     <div className={`relative max-w-[80%] ${mine ? "items-end" : "items-start"} flex flex-col`}>
-                      {!m.deleted && (opts.reactions || opts.replies || (mine && opts.delete)) && (
+                      {!m.deleted && (opts.reactions || opts.replies || (isOwner && opts.pins) || (mine && (opts.delete || opts.edit))) && (
                         <div className={`absolute -top-9 z-10 ${mine ? "right-0" : "left-0"} ${active === m.id ? "flex" : "hidden group-hover:flex"} items-center gap-0.5 rounded-full border border-white/10 bg-[hsl(232_28%_14%)] px-1.5 py-1 shadow-xl`} onClick={(e) => e.stopPropagation()}>
                           {opts.reactions && QUICK_REACTIONS.map((e) => <button key={e} type="button" onClick={() => react(m, e)} className="rounded-full px-1 text-base transition hover:scale-125" aria-label={`React ${e}`}>{e}</button>)}
                           {opts.replies && <button type="button" onClick={() => { setReplyTo(m); setActive(null); taRef.current?.focus(); }} className="rounded-full p-1.5 text-muted-foreground hover:bg-white/10 hover:text-white" aria-label="Reply"><CornerUpLeft className="h-3.5 w-3.5" /></button>}
+                          {isOwner && opts.pins && <button type="button" onClick={() => pin(m, !m.pinned)} className="rounded-full p-1.5 text-muted-foreground hover:bg-white/10 hover:text-white" aria-label={m.pinned ? "Unpin message" : "Pin message"}>{m.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}</button>}
+                          {mine && opts.edit && (m.kind || "text") === "text" && <button type="button" onClick={() => { setEditing(m); setReplyTo(null); setPending([]); setText(m.body); setActive(null); requestAnimationFrame(() => { taRef.current?.focus(); resize(); }); }} className="rounded-full p-1.5 text-muted-foreground hover:bg-white/10 hover:text-white" aria-label="Edit message"><Pencil className="h-3.5 w-3.5" /></button>}
                           {mine && opts.delete && <button type="button" onClick={() => remove(m)} className="rounded-full p-1.5 text-red-300 hover:bg-red-500/15" aria-label="Delete message"><Trash2 className="h-3.5 w-3.5" /></button>}
                         </div>)}
                       <div onClick={(e) => { e.stopPropagation(); setActive(active === m.id ? null : m.id); }}
                         className={`rounded-2xl text-sm ${m.kind === "gif" || m.kind === "image" ? "p-1.5" : "px-3.5 py-2"} ${mine ? "chat-bubble-me rounded-br-md" : "chat-bubble-them rounded-bl-md"}`}>
                         {!mine && newWho && <p className="mb-0.5 px-1 text-[11px] font-semibold" style={{ color: `hsl(${hue(m.email)} 80% 72%)` }}>{m.name}</p>}
-                        {m.reply_to && !m.deleted && <div className="mb-1.5 rounded-lg border-l-2 border-white/50 bg-black/20 px-2 py-1 text-[11px]"><b className="block">{q ? (q.email === myEmail ? "You" : q.name) : "Message"}</b><span className="line-clamp-2 opacity-80">{snippet(q)}</span></div>}
+                        {m.reply_to && !m.deleted && <div className="mb-1.5 rounded-lg border-l-2 border-white/50 bg-black/20 px-2 py-1 text-[11px]"><b className="block">{rq ? (rq.email === myEmail ? "You" : rq.name) : "Message"}</b><span className="line-clamp-2 opacity-80">{snippet(rq)}</span></div>}
                         {m.deleted ? <p className="italic opacity-70">This message was deleted</p> : <>
                           {m.kind === "image" && m.attachment && <ChatImage att={m.attachment} load={load} />}
                           {m.kind === "file" && m.attachment && <PdfCard att={m.attachment} load={load} />}
                           {m.kind === "gif" && m.attachment?.url && <img src={m.attachment.url} alt="GIF" loading="lazy" className="max-h-64 max-w-full rounded-xl" />}
-                          {m.body && <p className={`whitespace-pre-wrap break-words leading-relaxed ${m.kind !== "text" ? "px-2 pb-0.5 pt-1.5" : ""}`}><RichText text={m.body} /></p>}
+                          {m.body && <p className={`whitespace-pre-wrap break-words leading-relaxed ${m.kind !== "text" ? "px-2 pb-0.5 pt-1.5" : ""}`}><RichText text={m.body} me={creds.name} mentions={opts.mentions} /></p>}
                         </>}
-                        <p className={`mt-0.5 text-right text-[10px] ${m.kind !== "text" && !m.deleted ? "px-2" : ""} ${mine ? "text-white/70" : "text-muted-foreground"}`}>{clock(m.at)}</p>
+                        <p className={`mt-0.5 text-right text-[10px] ${m.kind !== "text" && !m.deleted ? "px-2" : ""} ${mine ? "text-white/70" : "text-muted-foreground"}`}>{m.pinned ? "📌 " : ""}{m.edited && !m.deleted ? "edited · " : ""}{clock(m.at)}</p>
                       </div>
                       {reacts.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{reacts.map(([e, who]) => (
                         <button key={e} type="button" onClick={() => react(m, e)} className={`rounded-full border px-2 py-0.5 text-xs transition hover:scale-105 ${who.includes(myEmail) ? "border-violet-400/70 bg-violet-500/25" : "border-white/10 bg-white/5"}`} aria-label={`${e} ${who.length}`}>{e} {who.length}</button>))}</div>}
@@ -333,6 +377,7 @@ export default function ChatRoom({ slug: rawSlug }: { slug: string }) {
           {error && <p role="alert" className="mx-4 mb-2 flex items-start justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-2.5 text-sm text-red-300"><span>{error}</span><button type="button" aria-label="Dismiss" onClick={() => setError("")}><X className="h-4 w-4" /></button></p>}
           <div className="h-5 px-5 text-[11px] italic text-muted-foreground" aria-live="polite">{someoneTyping}</div>
 
+          {editing && <div className="mx-3 flex items-center gap-2 rounded-t-xl border border-b-0 border-white/10 bg-white/5 px-3 py-1.5 text-xs"><Pencil className="h-3.5 w-3.5 shrink-0 text-violet-300" /><div className="min-w-0 flex-1"><b>Editing message</b><p className="truncate opacity-70">{snippet(editing)}</p></div><button type="button" aria-label="Cancel edit" onClick={() => { setEditing(null); setText(""); }}><X className="h-4 w-4" /></button></div>}
           {replyTo && <div className="mx-3 flex items-center gap-2 rounded-t-xl border border-b-0 border-white/10 bg-white/5 px-3 py-1.5 text-xs"><CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-violet-300" /><div className="min-w-0 flex-1"><b>Replying to {replyTo.email === myEmail ? "yourself" : replyTo.name}</b><p className="truncate opacity-70">{snippet(replyTo)}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X className="h-4 w-4" /></button></div>}
           {pending.length > 0 && <div className="mx-3 mb-1 flex flex-wrap gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
             {pending.map((f, i) => (

@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   chatLink, cleanChatName, createChatFrom, isValidChatName, ownerAdd, ownerInfo, ownerRemove, ownerSetPassword, parseEmails, rememberChatLogin, shortLinkText, statusText,
-  type ChatCreds, type OwnerInfo,
+  type ChatCreds, type DeviceChannel, type OwnerInfo,
 } from "@/lib/privateChat";
 
 const field = "h-10 border-white/10 bg-white/5";
@@ -22,17 +22,21 @@ const CopyBtn = ({ text, label = "Copy" }: { text: string; label?: string }) => 
 };
 
 /** Makes a brand-new chat from inside a chat. The creator keeps the same password and becomes its owner. */
-export function NewChannelDialog({ creds, onClose }: { creds: ChatCreds; onClose: () => void }) {
+export function NewChannelDialog({ creds, channels = [], onClose }: { creds?: ChatCreds; channels?: DeviceChannel[]; onClose: () => void }) {
   const [name, setName] = useState(""), [pw, setPw] = useState(""), [emails, setEmails] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [made, setMade] = useState<string | null>(null);
+  const [base, setBase] = useState(channels[0]?.slug || ""), [basePw, setBasePw] = useState("");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setError("");
     if (!isValidChatName(name)) { setError(statusText("bad_chat_name")); return; }
+    const ch = channels.find((x) => x.slug === base);
+    const me: ChatCreds | null = creds ?? (ch ? { slug: ch.slug, email: ch.email, name: ch.name, password: basePw } : null);
+    if (!me) { setError("Pick which of your channels to sign in with."); return; }
     setBusy(true);
-    const r = await createChatFrom(creds, name, pw, parseEmails(emails));
+    const r = await createChatFrom(me, name, pw, parseEmails(emails));
     setBusy(false);
     if (r.status !== "ok" || !r.slug) { setError(r.status === "error" ? "Could not create the chat. Run the latest database script and try again." : statusText(r.status)); return; }
-    rememberChatLogin({ ...creds, slug: r.slug });
+    rememberChatLogin({ ...me, slug: r.slug });
     setMade(r.slug);
   };
   const link = made ? chatLink(made) : "";
@@ -48,6 +52,12 @@ export function NewChannelDialog({ creds, onClose }: { creds: ChatCreds; onClose
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-3">
+          {!creds && (channels.length === 0 ? <p className="rounded-xl bg-white/5 p-3 text-xs text-muted-foreground">Open one of your chats first, so we know who you are. Then you can make new channels from here.</p> : (
+            <div className="space-y-2 rounded-xl bg-white/5 p-3">
+              <label htmlFor="nc-base" className="block text-xs font-semibold text-muted-foreground">Sign in as</label>
+              <select id="nc-base" value={base} onChange={(e) => setBase(e.target.value)} className="h-10 w-full rounded-md border border-white/10 bg-[hsl(232_28%_14%)] px-3 text-sm">{channels.map((c) => <option key={c.slug} value={c.slug}>{c.name || c.email} — {c.slug}</option>)}</select>
+              <Input type="password" required value={basePw} onChange={(e) => setBasePw(e.target.value)} placeholder="Your password for that channel" autoComplete="current-password" className={field} aria-label="Your password" />
+            </div>))}
           <div><label htmlFor="nc-name" className="mb-1 block text-xs font-semibold text-muted-foreground">Channel name</label>
             <Input id="nc-name" required autoFocus value={name} onChange={(e) => setName(cleanChatName(e.target.value))} placeholder="e.g. friends-group" className={field} maxLength={30} />
             <p className="mt-1 break-all text-[11px] text-muted-foreground">{name ? shortLinkText(chatLink(name)) : "Letters, numbers and dashes. This becomes the link."}</p></div>

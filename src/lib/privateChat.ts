@@ -4,7 +4,7 @@ export type ChatAttachment = { file_id?: string; name?: string; mime?: string; s
 export type ChatKind = "text" | "image" | "file" | "gif";
 export type ChatMessage = {
   id: number; name: string; email: string; body: string; at: string;
-  kind?: ChatKind; attachment?: ChatAttachment | null; reply_to?: number | null; reactions?: Record<string, string[]>; deleted?: boolean;
+  kind?: ChatKind; attachment?: ChatAttachment | null; reply_to?: number | null; reactions?: Record<string, string[]>; deleted?: boolean; pinned?: boolean; edited?: boolean;
 };
 export type ChatPerson = { email: string; name: string };
 export type ChatCreds = { slug: string; password: string; email: string; name: string };
@@ -214,11 +214,16 @@ export function lastSeenText(iso: string | null | undefined, online: boolean, no
 }
 
 // ---- Admin switches for chat features ----
-export type ChatOptionKey = "emoji" | "gifs" | "photos" | "pdfs" | "paste" | "replies" | "reactions" | "delete" | "typing" | "sound" | "people" | "create_channels" | "manage_people" | "home_button" | "save_chat";
-export type ChatOptions = Record<ChatOptionKey, boolean>;
-export const CHAT_OPTION_DEFAULTS: ChatOptions = { emoji: true, gifs: true, photos: true, pdfs: true, paste: true, replies: true, reactions: true, delete: true, typing: true, sound: true, people: true, create_channels: true, manage_people: true, home_button: true, save_chat: true };
+export type ChatOptionKey = "pins" | "edit" | "search" | "mentions" | "auto_lock" | "emoji" | "gifs" | "photos" | "pdfs" | "paste" | "replies" | "reactions" | "delete" | "typing" | "sound" | "people" | "create_channels" | "manage_people" | "home_button" | "save_chat";
+export type ChatOptions = Record<ChatOptionKey, boolean> & { lock_minutes: number };
+export const LOCK_PRESETS = [1, 2, 3, 5, 10, 15, 30];
+export const clampLockMinutes = (n: unknown) => { const v = Math.round(Number(n)); return Number.isFinite(v) ? Math.min(240, Math.max(1, v)) : 3; };
+export const CHAT_OPTION_DEFAULTS: ChatOptions = { lock_minutes: 3, pins: true, edit: true, search: true, mentions: true, auto_lock: true, emoji: true, gifs: true, photos: true, pdfs: true, paste: true, replies: true, reactions: true, delete: true, typing: true, sound: true, people: true, create_channels: true, manage_people: true, home_button: true, save_chat: true };
 /** Groups shown in Admin → Private Chats → Controls. `server` switches are also enforced by the database, not only hidden. */
 export const CHAT_OPTION_GROUPS: { title: string; items: { key: ChatOptionKey; label: string; hint: string; server?: boolean }[] }[] = [
+  { title: "Security", items: [
+    { key: "auto_lock", label: "Auto-lock when idle", hint: "After a few minutes without activity the chat hides itself and asks for the password again. Set the time below." },
+  ] },
   { title: "Sending", items: [
     { key: "emoji", label: "Emoji picker", hint: "The smiley button." },
     { key: "gifs", label: "GIFs", hint: "GIF search and GIF files.", server: true },
@@ -233,23 +238,28 @@ export const CHAT_OPTION_GROUPS: { title: string; items: { key: ChatOptionKey; l
     { key: "typing", label: "“is typing…” line", hint: "Shows when someone is typing." },
     { key: "sound", label: "New message sound", hint: "The sound toggle and beep." },
     { key: "save_chat", label: "Save chat button", hint: "Download the conversation as a text file." },
+    { key: "edit", label: "Edit own messages", hint: "Fix a typo in a text message for up to 24 hours. Shows “edited”.", server: true },
+    { key: "pins", label: "Pinned message", hint: "The chat owner can pin one message to the top.", server: true },
+    { key: "search", label: "Search in chat", hint: "A search box that filters the messages." },
+    { key: "mentions", label: "@mentions highlight", hint: "Highlights @name in messages, and brighter when it is you." },
   ] },
   { title: "People and channels", items: [
     { key: "people", label: "People list and last seen", hint: "Tap the chat name to see who is online and last seen." },
     { key: "create_channels", label: "People can create new channels", hint: "A “New channel” button inside the chat.", server: true },
     { key: "manage_people", label: "Chat owners can add / remove people", hint: "Owner tools inside the chat, and changing the chat password.", server: true },
-    { key: "home_button", label: "Home button", hint: "A button that takes people back to the website." },
+    { key: "home_button", label: "Chat home button", hint: "A Home button that opens the chat home page, where people see their channels." },
   ] },
 ];
 export async function loadChatOptions(): Promise<ChatOptions> {
   try {
     const { data } = await supabase.from("site_settings").select("value").eq("key", "chat_options").maybeSingle();
-    return { ...CHAT_OPTION_DEFAULTS, ...((data?.value as Partial<ChatOptions>) || {}) };
+    const v = { ...CHAT_OPTION_DEFAULTS, ...((data?.value as Partial<ChatOptions>) || {}) };
+    return { ...v, lock_minutes: clampLockMinutes(v.lock_minutes) };
   } catch { return CHAT_OPTION_DEFAULTS; }
 }
-export async function saveChatOption(key: ChatOptionKey, on: boolean): Promise<ChatOptions> {
+export async function saveChatOption(key: ChatOptionKey | "lock_minutes", value: boolean | number): Promise<ChatOptions> {
   const cur = await loadChatOptions();
-  const next = { ...cur, [key]: on };
+  const next = { ...cur, [key]: key === "lock_minutes" ? clampLockMinutes(value) : value };
   const { error } = await supabase.from("site_settings").upsert({ key: "chat_options", value: next as never, updated_at: new Date().toISOString() });
   if (error) throw error;
   window.dispatchEvent(new CustomEvent("jpf:chat-options-changed"));
@@ -291,4 +301,48 @@ export async function ownerRemove(c: ChatCreds, target: string): Promise<string>
 export async function ownerSetPassword(c: ChatCreds, pw: string): Promise<string> {
   const { data, error } = await rpc("chat_owner_password", { p_slug: c.slug, p_password: c.password, p_email: c.email, p_new_password: pw });
   return error ? "error" : data?.status;
+}
+
+export async function pinMessage(c: ChatCreds, msg: number, pin: boolean): Promise<string> {
+  const { data, error } = await rpc("chat_pin", { p_slug: c.slug, p_password: c.password, p_email: c.email, p_msg: msg, p_pin: pin });
+  return error ? "error" : data?.status;
+}
+export async function editMessage(c: ChatCreds, msg: number, body: string): Promise<string> {
+  const { data, error } = await rpc("chat_edit", { p_slug: c.slug, p_password: c.password, p_email: c.email, p_msg: msg, p_body: body });
+  return error ? "error" : data?.status;
+}
+
+// ---- Channels remembered on this device (for the chat home page) ----
+export type DeviceChannel = { slug: string; email: string; name: string };
+export function listMyChannels(): DeviceChannel[] {
+  const out: DeviceChannel[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) || "";
+      if (!k.startsWith("private-chat-me-")) continue;
+      const v = JSON.parse(localStorage.getItem(k) || "{}");
+      if (v?.email) out.push({ slug: k.slice("private-chat-me-".length), email: String(v.email), name: String(v.name || "") });
+    }
+  } catch { /* storage unavailable */ }
+  return out.sort((a, b) => a.slug.localeCompare(b.slug));
+}
+export function forgetChannel(slug: string) { try { localStorage.removeItem(`private-chat-me-${slug}`); sessionStorage.removeItem(`private-chat-${slug}`); } catch { /* ignore */ } }
+/** Pulls a chat name out of a pasted link or plain name. */
+export function slugFromInput(v: string): string {
+  const m = v.trim().match(/\/c\/([a-z0-9-]{3,30})/i);
+  return cleanChatName((m ? m[1] : v.trim().replace(/^https?:\/\//i, "").split("/").pop() || "").toLowerCase());
+}
+/** True when the chat has been idle longer than the allowed minutes. */
+export const isIdleTooLong = (lastActive: number, now: number, minutes: number) => minutes > 0 && now - lastActive >= minutes * 60_000;
+/** Splits text into plain parts and @mentions. `mine` is true when the mention is for the reader (first name match). */
+export function splitMentions(text: string, myName: string): { text: string; mention?: boolean; mine?: boolean }[] {
+  const first = (myName || "").trim().split(/\s+/)[0]?.toLowerCase();
+  const out: { text: string; mention?: boolean; mine?: boolean }[] = [];
+  const re = /@[\p{L}\p{N}_.-]{2,30}/gu; let last = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    out.push({ text: m[0], mention: true, mine: !!first && m[0].slice(1).toLowerCase() === first }); last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out;
 }

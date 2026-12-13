@@ -1,14 +1,18 @@
 import { Fragment, useEffect, useState } from "react";
 import { Download, FileText, Loader2, X, ImageOff } from "lucide-react";
-import { fileToUrl, formatBytes, linkify, type ChatAttachment } from "@/lib/privateChat";
+import { fileToUrl, formatBytes, linkify, splitMentions, type ChatAttachment } from "@/lib/privateChat";
 
 export type FileLoader = (fileId: string) => Promise<{ status: string; name?: string; mime?: string; data?: string }>;
 
-/** Message text with safe clickable links. */
-export function RichText({ text }: { text: string }) {
+/** Message text with safe clickable links, and (optionally) highlighted @mentions. */
+export function RichText({ text, me, mentions = false }: { text: string; me?: string; mentions?: boolean }) {
   return <>{linkify(text).map((p, i) => p.href
     ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer nofollow" className="break-all underline underline-offset-2 hover:opacity-80">{p.text}</a>
-    : <Fragment key={i}>{p.text}</Fragment>)}</>;
+    : mentions
+      ? <Fragment key={i}>{splitMentions(p.text, me || "").map((q, j) => q.mention
+          ? <span key={j} className={`rounded px-1 font-semibold ${q.mine ? "bg-amber-400/90 text-black" : "bg-white/20"}`}>{q.text}</span>
+          : <Fragment key={j}>{q.text}</Fragment>)}</Fragment>
+      : <Fragment key={i}>{p.text}</Fragment>)}</>;
 }
 
 /** An image attachment: downloads on demand, click to enlarge. */

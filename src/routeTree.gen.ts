@@ -71,6 +71,7 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiExecuteCodeRouteImport } from './routes/api/execute-code'
 import { Route as AssessmentsIndexRouteImport } from './routes/assessments.index'
 import { Route as AssessmentsTestRouteImport } from './routes/assessments/test'
+import { Route as CIndexRouteImport } from './routes/c.index'
 import { Route as CSlugRouteImport } from './routes/c.$slug'
 import { Route as ExamAdminIndexRouteImport } from './routes/exam-admin.index'
 import { Route as ExamAdminAnalyticsRouteImport } from './routes/exam-admin.analytics'
@@ -430,6 +431,11 @@ const AssessmentsTestRoute = AssessmentsTestRouteImport.update({
   path: '/assessments/test',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CIndexRoute = CIndexRouteImport.update({
+  id: '/c/',
+  path: '/c/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CSlugRoute = CSlugRouteImport.update({
   id: '/c/$slug',
   path: '/c/$slug',
@@ -768,6 +774,7 @@ export interface FileRoutesByFullPath {
   '/exam-take/$questionId': typeof ExamTakeQuestionIdRoute
   '/jobs/$id': typeof JobsIdRoute
   '/assessments/': typeof AssessmentsIndexRoute
+  '/c/': typeof CIndexRoute
   '/exam-admin/': typeof ExamAdminIndexRoute
   '/exam-student/': typeof ExamStudentIndexRoute
   '/jobs/': typeof JobsIndexRoute
@@ -880,6 +887,7 @@ export interface FileRoutesByTo {
   '/exam-take/$questionId': typeof ExamTakeQuestionIdRoute
   '/jobs/$id': typeof JobsIdRoute
   '/assessments': typeof AssessmentsIndexRoute
+  '/c': typeof CIndexRoute
   '/exam-admin': typeof ExamAdminIndexRoute
   '/exam-student': typeof ExamStudentIndexRoute
   '/jobs': typeof JobsIndexRoute
@@ -993,6 +1001,7 @@ export interface FileRoutesById {
   '/exam-take/$questionId': typeof ExamTakeQuestionIdRoute
   '/jobs/$id': typeof JobsIdRoute
   '/assessments/': typeof AssessmentsIndexRoute
+  '/c/': typeof CIndexRoute
   '/exam-admin/': typeof ExamAdminIndexRoute
   '/exam-student/': typeof ExamStudentIndexRoute
   '/jobs/': typeof JobsIndexRoute
@@ -1107,6 +1116,7 @@ export interface FileRouteTypes {
     | '/exam-take/$questionId'
     | '/jobs/$id'
     | '/assessments/'
+    | '/c/'
     | '/exam-admin/'
     | '/exam-student/'
     | '/jobs/'
@@ -1219,6 +1229,7 @@ export interface FileRouteTypes {
     | '/exam-take/$questionId'
     | '/jobs/$id'
     | '/assessments'
+    | '/c'
     | '/exam-admin'
     | '/exam-student'
     | '/jobs'
@@ -1331,6 +1342,7 @@ export interface FileRouteTypes {
     | '/exam-take/$questionId'
     | '/jobs/$id'
     | '/assessments/'
+    | '/c/'
     | '/exam-admin/'
     | '/exam-student/'
     | '/jobs/'
@@ -1416,6 +1428,7 @@ export interface RootRouteChildren {
   ExamTakeQuestionIdRoute: typeof ExamTakeQuestionIdRoute
   JobsIdRoute: typeof JobsIdRoute
   AssessmentsIndexRoute: typeof AssessmentsIndexRoute
+  CIndexRoute: typeof CIndexRoute
   ExamAdminIndexRoute: typeof ExamAdminIndexRoute
   ExamStudentIndexRoute: typeof ExamStudentIndexRoute
   JobsIndexRoute: typeof JobsIndexRoute
@@ -1875,6 +1888,13 @@ declare module '@tanstack/react-router' {
       path: '/assessments/test'
       fullPath: '/assessments/test'
       preLoaderRoute: typeof AssessmentsTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/': {
+      id: '/c/'
+      path: '/c'
+      fullPath: '/c/'
+      preLoaderRoute: typeof CIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/c/$slug': {
@@ -2341,6 +2361,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExamTakeQuestionIdRoute: ExamTakeQuestionIdRoute,
   JobsIdRoute: JobsIdRoute,
   AssessmentsIndexRoute: AssessmentsIndexRoute,
+  CIndexRoute: CIndexRoute,
   ExamAdminIndexRoute: ExamAdminIndexRoute,
   ExamStudentIndexRoute: ExamStudentIndexRoute,
   JobsIndexRoute: JobsIndexRoute,
