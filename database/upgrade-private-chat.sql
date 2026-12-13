@@ -222,10 +222,14 @@ BEGIN
       (SELECT p.full_name FROM public.profiles p WHERE p.user_id = c.creator_id LIMIT 1) AS creator_name,
       (SELECT COALESCE(jsonb_agg(jsonb_build_object('email', u.e,
           'name', COALESCE((SELECT m.name FROM public.private_chat_members m WHERE m.chat_id = c.id AND m.email = u.e),
-                           (SELECT x.sender_name FROM public.private_chat_messages x WHERE x.chat_id = c.id AND x.sender_email = u.e ORDER BY x.id DESC LIMIT 1)),
-          'seconds', COALESCE(a.seconds, 0), 'first_seen', a.first_seen, 'last_seen', a.last_seen, 'joined', EXISTS (SELECT 1 FROM public.private_chat_members m WHERE m.chat_id = c.id AND m.email = u.e)) ORDER BY COALESCE(a.seconds, 0) DESC), '[]'::jsonb)
+                           (SELECT x.sender_name FROM public.private_chat_messages x WHERE x.chat_id = c.id AND x.sender_email = u.e ORDER BY x.id DESC LIMIT 1),
+                           (SELECT p.full_name FROM public.profiles p WHERE lower(p.email) = u.e LIMIT 1)),
+          'seconds', COALESCE(a.seconds, 0), 'first_seen', a.first_seen, 'last_seen', a.last_seen, 'joined', EXISTS (SELECT 1 FROM public.private_chat_members m WHERE m.chat_id = c.id AND m.email = u.e),
+          'joined_at', (SELECT m.created_at FROM public.private_chat_members m WHERE m.chat_id = c.id AND m.email = u.e),
+          'is_creator', u.e = (SELECT lower(p.email) FROM public.profiles p WHERE p.user_id = c.creator_id LIMIT 1)) ORDER BY COALESCE(a.seconds, 0) DESC), '[]'::jsonb)
          FROM (SELECT m.email AS e FROM public.private_chat_members m WHERE m.chat_id = c.id
-               UNION SELECT unnest(c.allowed_emails) UNION SELECT y.email FROM public.private_chat_activity y WHERE y.chat_id = c.id) u
+               UNION SELECT unnest(c.allowed_emails) UNION SELECT y.email FROM public.private_chat_activity y WHERE y.chat_id = c.id
+               UNION SELECT lower(p.email) FROM public.profiles p WHERE p.user_id = c.creator_id AND p.email IS NOT NULL) u
          LEFT JOIN public.private_chat_activity a ON a.chat_id = c.id AND a.email = u.e) AS people,
       c.blocked_emails AS removed,
       (SELECT count(*) FROM public.private_chat_messages x WHERE x.chat_id = c.id) AS messages,

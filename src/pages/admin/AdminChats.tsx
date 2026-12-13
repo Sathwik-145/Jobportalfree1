@@ -52,12 +52,14 @@ function ChatsList() {
               {open === r.slug && (
                 <div className="overflow-x-auto border-t bg-muted/30">
                   <table className="w-full min-w-[36rem] text-sm">
-                    <thead><tr className="text-left text-xs uppercase tracking-wide text-muted-foreground"><th className="p-3">Person</th><th className="p-3">Time spent</th><th className="p-3">First seen</th><th className="p-3">Last seen</th><th className="p-3" /></tr></thead>
+                    <thead><tr className="text-left text-xs uppercase tracking-wide text-muted-foreground"><th className="p-3">Person</th><th className="p-3">Role</th><th className="p-3">Signed up</th><th className="p-3">Time spent</th><th className="p-3">First seen</th><th className="p-3">Last seen</th><th className="p-3" /></tr></thead>
                     <tbody>
-                      {r.people.length === 0 && <tr><td colSpan={5} className="p-3 text-muted-foreground">Nobody has entered yet.</td></tr>}
+                      {r.people.length === 0 && <tr><td colSpan={7} className="p-3 text-muted-foreground">Nobody has entered yet.</td></tr>}
                       {r.people.map((p) => (
                         <tr key={p.email} className="border-t">
                           <td className="p-3"><b>{p.name || p.email.split("@")[0]}</b><span className="block text-xs text-muted-foreground">{p.email}{p.joined ? "" : " · not joined yet"}</span></td>
+                          <td className="p-3 text-xs">{p.is_creator ? <b className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">Creator</b> : p.joined ? "Member" : "Invited"}</td>
+                          <td className="p-3 whitespace-nowrap text-xs">{p.is_creator && !p.joined ? "Site account" : when(p.joined_at ?? null)}</td>
                           <td className="p-3 font-semibold">{formatDuration(p.seconds)}</td>
                           <td className="p-3 whitespace-nowrap text-xs">{when(p.first_seen)}</td>
                           <td className="p-3 whitespace-nowrap text-xs">{when(p.last_seen)}</td>

@@ -65,7 +65,7 @@ export async function setMember(slug: string, email: string, password: string) {
   if (error) throw new Error(createErrorText(error.message || ""));
 }
 export async function removeMember(slug: string, email: string) { const { error } = await rpc("chat_remove_member", { p_slug: slug, p_email: email }); if (error) throw new Error("Could not remove that person."); }
-export type AdminPerson = { email: string; name: string | null; seconds: number; first_seen: string | null; last_seen: string | null; joined: boolean };
+export type AdminPerson = { email: string; name: string | null; seconds: number; first_seen: string | null; last_seen: string | null; joined: boolean; joined_at?: string | null; is_creator?: boolean };
 export type AdminChat = { slug: string; created_at: string; creator_email: string | null; creator_name: string | null; people: AdminPerson[]; removed: string[]; messages: number; last_message_at: string | null };
 export async function adminListChats(): Promise<AdminChat[]> { const { data, error } = await rpc("chat_admin_list", {}); if (error) throw new Error(createErrorText(error.message || "")); return data || []; }
 /** "2h 05m", "14m", "35s" */
