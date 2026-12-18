@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import HeadlineTicker from "@/components/HeadlineTicker";
 import PromoBanner from "@/components/PromoBanner";
+import RoadmapSection from "@/components/RoadmapSection";
 import Footer from "@/components/Footer";
 import { motion, AnimatePresence } from "framer-motion";
 import AutoSuggest from "@/components/AutoSuggest";
@@ -455,6 +456,8 @@ const Index = () => {
           </CardContent>
         </Card>
       </section>
+
+      <RoadmapSection />
 
       {/* CTA */}
       <section className="container px-4 pb-12 md:pb-20">

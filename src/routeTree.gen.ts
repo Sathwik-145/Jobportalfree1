@@ -32,7 +32,9 @@ import { Route as QuickStartRouteImport } from './routes/quick-start'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ResumeBuilderRouteImport } from './routes/resume-builder'
+import { Route as ResumeCheckRouteImport } from './routes/resume-check'
 import { Route as ResumeTemplatesRouteImport } from './routes/resume-templates'
+import { Route as RoadmapRouteImport } from './routes/roadmap'
 import { Route as SavedJobsRouteImport } from './routes/saved-jobs'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StartRouteImport } from './routes/start'
@@ -59,6 +61,7 @@ import { Route as AdminMessagesRouteImport } from './routes/admin.messages'
 import { Route as AdminPostJobRouteImport } from './routes/admin.post-job'
 import { Route as AdminPromoBannersRouteImport } from './routes/admin.promo-banners'
 import { Route as AdminRecordingsRouteImport } from './routes/admin.recordings'
+import { Route as AdminRoadmapRouteImport } from './routes/admin.roadmap'
 import { Route as AdminSecurityRouteImport } from './routes/admin.security'
 import { Route as AdminSignupsRouteImport } from './routes/admin.signups'
 import { Route as AdminSubAdminsRouteImport } from './routes/admin.sub-admins'
@@ -236,9 +239,19 @@ const ResumeBuilderRoute = ResumeBuilderRouteImport.update({
   path: '/resume-builder',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResumeCheckRoute = ResumeCheckRouteImport.update({
+  id: '/resume-check',
+  path: '/resume-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResumeTemplatesRoute = ResumeTemplatesRouteImport.update({
   id: '/resume-templates',
   path: '/resume-templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoadmapRoute = RoadmapRouteImport.update({
+  id: '/roadmap',
+  path: '/roadmap',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SavedJobsRoute = SavedJobsRouteImport.update({
@@ -369,6 +382,11 @@ const AdminPromoBannersRoute = AdminPromoBannersRouteImport.update({
 const AdminRecordingsRoute = AdminRecordingsRouteImport.update({
   id: '/recordings',
   path: '/recordings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRoadmapRoute = AdminRoadmapRouteImport.update({
+  id: '/roadmap',
+  path: '/roadmap',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSecurityRoute = AdminSecurityRouteImport.update({
@@ -711,7 +729,9 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/resume-builder': typeof ResumeBuilderRoute
+  '/resume-check': typeof ResumeCheckRoute
   '/resume-templates': typeof ResumeTemplatesRoute
+  '/roadmap': typeof RoadmapRoute
   '/saved-jobs': typeof SavedJobsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/start': typeof StartRoute
@@ -738,6 +758,7 @@ export interface FileRoutesByFullPath {
   '/admin/post-job': typeof AdminPostJobRoute
   '/admin/promo-banners': typeof AdminPromoBannersRoute
   '/admin/recordings': typeof AdminRecordingsRoute
+  '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/security': typeof AdminSecurityRoute
   '/admin/signups': typeof AdminSignupsRoute
   '/admin/sub-admins': typeof AdminSubAdminsRoute
@@ -824,7 +845,9 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/resume-builder': typeof ResumeBuilderRoute
+  '/resume-check': typeof ResumeCheckRoute
   '/resume-templates': typeof ResumeTemplatesRoute
+  '/roadmap': typeof RoadmapRoute
   '/saved-jobs': typeof SavedJobsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/start': typeof StartRoute
@@ -851,6 +874,7 @@ export interface FileRoutesByTo {
   '/admin/post-job': typeof AdminPostJobRoute
   '/admin/promo-banners': typeof AdminPromoBannersRoute
   '/admin/recordings': typeof AdminRecordingsRoute
+  '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/security': typeof AdminSecurityRoute
   '/admin/signups': typeof AdminSignupsRoute
   '/admin/sub-admins': typeof AdminSubAdminsRoute
@@ -938,7 +962,9 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/resume-builder': typeof ResumeBuilderRoute
+  '/resume-check': typeof ResumeCheckRoute
   '/resume-templates': typeof ResumeTemplatesRoute
+  '/roadmap': typeof RoadmapRoute
   '/saved-jobs': typeof SavedJobsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/start': typeof StartRoute
@@ -965,6 +991,7 @@ export interface FileRoutesById {
   '/admin/post-job': typeof AdminPostJobRoute
   '/admin/promo-banners': typeof AdminPromoBannersRoute
   '/admin/recordings': typeof AdminRecordingsRoute
+  '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/security': typeof AdminSecurityRoute
   '/admin/signups': typeof AdminSignupsRoute
   '/admin/sub-admins': typeof AdminSubAdminsRoute
@@ -1053,7 +1080,9 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/resume-builder'
+    | '/resume-check'
     | '/resume-templates'
+    | '/roadmap'
     | '/saved-jobs'
     | '/sitemap.xml'
     | '/start'
@@ -1080,6 +1109,7 @@ export interface FileRouteTypes {
     | '/admin/post-job'
     | '/admin/promo-banners'
     | '/admin/recordings'
+    | '/admin/roadmap'
     | '/admin/security'
     | '/admin/signups'
     | '/admin/sub-admins'
@@ -1166,7 +1196,9 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/resume-builder'
+    | '/resume-check'
     | '/resume-templates'
+    | '/roadmap'
     | '/saved-jobs'
     | '/sitemap.xml'
     | '/start'
@@ -1193,6 +1225,7 @@ export interface FileRouteTypes {
     | '/admin/post-job'
     | '/admin/promo-banners'
     | '/admin/recordings'
+    | '/admin/roadmap'
     | '/admin/security'
     | '/admin/signups'
     | '/admin/sub-admins'
@@ -1279,7 +1312,9 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/resume-builder'
+    | '/resume-check'
     | '/resume-templates'
+    | '/roadmap'
     | '/saved-jobs'
     | '/sitemap.xml'
     | '/start'
@@ -1306,6 +1341,7 @@ export interface FileRouteTypes {
     | '/admin/post-job'
     | '/admin/promo-banners'
     | '/admin/recordings'
+    | '/admin/roadmap'
     | '/admin/security'
     | '/admin/signups'
     | '/admin/sub-admins'
@@ -1393,7 +1429,9 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ResumeBuilderRoute: typeof ResumeBuilderRoute
+  ResumeCheckRoute: typeof ResumeCheckRoute
   ResumeTemplatesRoute: typeof ResumeTemplatesRoute
+  RoadmapRoute: typeof RoadmapRoute
   SavedJobsRoute: typeof SavedJobsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StartRoute: typeof StartRoute
@@ -1617,11 +1655,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResumeBuilderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/resume-check': {
+      id: '/resume-check'
+      path: '/resume-check'
+      fullPath: '/resume-check'
+      preLoaderRoute: typeof ResumeCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/resume-templates': {
       id: '/resume-templates'
       path: '/resume-templates'
       fullPath: '/resume-templates'
       preLoaderRoute: typeof ResumeTemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/roadmap': {
+      id: '/roadmap'
+      path: '/roadmap'
+      fullPath: '/roadmap'
+      preLoaderRoute: typeof RoadmapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/saved-jobs': {
@@ -1804,6 +1856,13 @@ declare module '@tanstack/react-router' {
       path: '/recordings'
       fullPath: '/admin/recordings'
       preLoaderRoute: typeof AdminRecordingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/roadmap': {
+      id: '/admin/roadmap'
+      path: '/roadmap'
+      fullPath: '/admin/roadmap'
+      preLoaderRoute: typeof AdminRoadmapRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/security': {
@@ -2258,6 +2317,7 @@ interface AdminRouteChildren {
   AdminPostJobRoute: typeof AdminPostJobRoute
   AdminPromoBannersRoute: typeof AdminPromoBannersRoute
   AdminRecordingsRoute: typeof AdminRecordingsRoute
+  AdminRoadmapRoute: typeof AdminRoadmapRoute
   AdminSecurityRoute: typeof AdminSecurityRoute
   AdminSignupsRoute: typeof AdminSignupsRoute
   AdminSubAdminsRoute: typeof AdminSubAdminsRoute
@@ -2290,6 +2350,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPostJobRoute: AdminPostJobRoute,
   AdminPromoBannersRoute: AdminPromoBannersRoute,
   AdminRecordingsRoute: AdminRecordingsRoute,
+  AdminRoadmapRoute: AdminRoadmapRoute,
   AdminSecurityRoute: AdminSecurityRoute,
   AdminSignupsRoute: AdminSignupsRoute,
   AdminSubAdminsRoute: AdminSubAdminsRoute,
@@ -2326,7 +2387,9 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ResumeBuilderRoute: ResumeBuilderRoute,
+  ResumeCheckRoute: ResumeCheckRoute,
   ResumeTemplatesRoute: ResumeTemplatesRoute,
+  RoadmapRoute: RoadmapRoute,
   SavedJobsRoute: SavedJobsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StartRoute: StartRoute,
