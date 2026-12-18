@@ -63,6 +63,7 @@ import { Route as AdminPromoBannersRouteImport } from './routes/admin.promo-bann
 import { Route as AdminRecordingsRouteImport } from './routes/admin.recordings'
 import { Route as AdminRoadmapRouteImport } from './routes/admin.roadmap'
 import { Route as AdminSecurityRouteImport } from './routes/admin.security'
+import { Route as AdminShortcutsRouteImport } from './routes/admin.shortcuts'
 import { Route as AdminSignupsRouteImport } from './routes/admin.signups'
 import { Route as AdminSubAdminsRouteImport } from './routes/admin.sub-admins'
 import { Route as AdminTemplatesRouteImport } from './routes/admin.templates'
@@ -392,6 +393,11 @@ const AdminRoadmapRoute = AdminRoadmapRouteImport.update({
 const AdminSecurityRoute = AdminSecurityRouteImport.update({
   id: '/security',
   path: '/security',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminShortcutsRoute = AdminShortcutsRouteImport.update({
+  id: '/shortcuts',
+  path: '/shortcuts',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSignupsRoute = AdminSignupsRouteImport.update({
@@ -760,6 +766,7 @@ export interface FileRoutesByFullPath {
   '/admin/recordings': typeof AdminRecordingsRoute
   '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/security': typeof AdminSecurityRoute
+  '/admin/shortcuts': typeof AdminShortcutsRoute
   '/admin/signups': typeof AdminSignupsRoute
   '/admin/sub-admins': typeof AdminSubAdminsRoute
   '/admin/templates': typeof AdminTemplatesRoute
@@ -876,6 +883,7 @@ export interface FileRoutesByTo {
   '/admin/recordings': typeof AdminRecordingsRoute
   '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/security': typeof AdminSecurityRoute
+  '/admin/shortcuts': typeof AdminShortcutsRoute
   '/admin/signups': typeof AdminSignupsRoute
   '/admin/sub-admins': typeof AdminSubAdminsRoute
   '/admin/templates': typeof AdminTemplatesRoute
@@ -993,6 +1001,7 @@ export interface FileRoutesById {
   '/admin/recordings': typeof AdminRecordingsRoute
   '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/security': typeof AdminSecurityRoute
+  '/admin/shortcuts': typeof AdminShortcutsRoute
   '/admin/signups': typeof AdminSignupsRoute
   '/admin/sub-admins': typeof AdminSubAdminsRoute
   '/admin/templates': typeof AdminTemplatesRoute
@@ -1111,6 +1120,7 @@ export interface FileRouteTypes {
     | '/admin/recordings'
     | '/admin/roadmap'
     | '/admin/security'
+    | '/admin/shortcuts'
     | '/admin/signups'
     | '/admin/sub-admins'
     | '/admin/templates'
@@ -1227,6 +1237,7 @@ export interface FileRouteTypes {
     | '/admin/recordings'
     | '/admin/roadmap'
     | '/admin/security'
+    | '/admin/shortcuts'
     | '/admin/signups'
     | '/admin/sub-admins'
     | '/admin/templates'
@@ -1343,6 +1354,7 @@ export interface FileRouteTypes {
     | '/admin/recordings'
     | '/admin/roadmap'
     | '/admin/security'
+    | '/admin/shortcuts'
     | '/admin/signups'
     | '/admin/sub-admins'
     | '/admin/templates'
@@ -1872,6 +1884,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSecurityRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/shortcuts': {
+      id: '/admin/shortcuts'
+      path: '/shortcuts'
+      fullPath: '/admin/shortcuts'
+      preLoaderRoute: typeof AdminShortcutsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/signups': {
       id: '/admin/signups'
       path: '/signups'
@@ -2319,6 +2338,7 @@ interface AdminRouteChildren {
   AdminRecordingsRoute: typeof AdminRecordingsRoute
   AdminRoadmapRoute: typeof AdminRoadmapRoute
   AdminSecurityRoute: typeof AdminSecurityRoute
+  AdminShortcutsRoute: typeof AdminShortcutsRoute
   AdminSignupsRoute: typeof AdminSignupsRoute
   AdminSubAdminsRoute: typeof AdminSubAdminsRoute
   AdminTemplatesRoute: typeof AdminTemplatesRoute
@@ -2352,6 +2372,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminRecordingsRoute: AdminRecordingsRoute,
   AdminRoadmapRoute: AdminRoadmapRoute,
   AdminSecurityRoute: AdminSecurityRoute,
+  AdminShortcutsRoute: AdminShortcutsRoute,
   AdminSignupsRoute: AdminSignupsRoute,
   AdminSubAdminsRoute: AdminSubAdminsRoute,
   AdminTemplatesRoute: AdminTemplatesRoute,

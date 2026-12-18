@@ -11,6 +11,7 @@ import ThemeApplier from "@/components/ThemeApplier";
 import AuthGate from "@/components/AuthGate";
 import ChatWidget from "@/components/ChatWidget";
 import NavProgress from "@/components/NavProgress";
+import KeyboardShortcuts from "@/components/KeyboardShortcuts";
 import { AuthProvider as ExamAuthProvider } from "@/exam/contexts/ExamAuthContext";
 
 // Any site visit also nudges the credential-mail schedule (max once per 10 min per browser).
@@ -41,6 +42,7 @@ export default function AppProviders({ children }: { children: ReactNode }) {
             <AuthGate>
               {children}
               <ChatWidget />
+              <KeyboardShortcuts />
               <AdminAssistant />
             </AuthGate>
           </ExamAuthProvider>

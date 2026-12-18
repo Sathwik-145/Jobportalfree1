@@ -658,3 +658,15 @@ h1.font-display { text-wrap: balance; }
 @keyframes chat-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
 .chat-pop { animation: chat-pop .22s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .chat-pop { animation: none; } }
+
+/* ---- Keyboard shortcuts: keycaps and animations ---- */
+.keycap { display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding: 0 .5rem; border-radius: .5rem; font: 700 .72rem/1 var(--font-mono);
+  color: var(--foreground); background: linear-gradient(180deg, color-mix(in oklab, var(--card) 92%, white), var(--muted)); border: 1px solid var(--border);
+  box-shadow: 0 2px 0 color-mix(in oklab, var(--border) 140%, black), 0 6px 12px -8px rgb(0 0 0 / .5); transition: transform .12s ease, box-shadow .12s ease, background .2s ease; }
+.keycap[data-active="true"] { transform: translateY(2px); box-shadow: 0 0 0 color-mix(in oklab, var(--border) 140%, black), 0 0 0 4px color-mix(in oklab, var(--primary) 30%, transparent); background: var(--primary); color: var(--primary-foreground); animation: keycap-glow .5s ease-out; }
+@keyframes keycap-glow { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 60%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
+@keyframes shortcut-rise { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+.shortcut-rise { animation: shortcut-rise .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes keycap-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.keycap-float { animation: keycap-float 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .keycap, .keycap[data-active="true"], .shortcut-rise, .keycap-float { animation: none; transition: none; } }
