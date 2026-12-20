@@ -38,7 +38,7 @@ const X = (group: string, label: string, to: string, keywords = ""): SearchEntry
 export const EXAM_ADMIN_PAGES: SearchEntry[] = [
   X("Overview", "Exam settings", "/exam-admin/settings", "portal settings email alerts templates sender results sign-ups branding monitoring"),
   X("Overview", "Exam dashboard", "/exam-admin", "overview"),
-  X("Build exams", "Tests & schedules", "/exam-admin/tests", "create test schedule allocate quick allocation sql mcq random"), X("Build exams", "Coding questions", "/exam-admin/questions", "programming"),
+  X("Build exams", "Tests & schedules", "/exam-admin/tests", "create test schedule allocate quick allocation sql mcq random"), X("Build exams", "Quick allocation", "/exam-admin/quick-allocate", "give test to email student credentials mail random mcq sql start buffer"), X("Build exams", "Coding questions", "/exam-admin/questions", "programming"),
   X("Build exams", "MCQs", "/exam-admin/mcqs", "multiple choice"), X("Build exams", "Fill-in-blanks", "/exam-admin/fib", "fib"), X("Build exams", "Writing", "/exam-admin/writing", "essay"),
   X("Students", "Students", "/exam-admin/students", "credentials passwords access"), X("Students", "Leaderboard", "/exam-admin/leaderboard", "ranks"),
   X("Sign-ups", "Registrations", "/exam-admin/registrations", "approve"), X("Sign-ups", "Registration links", "/exam-admin/registration-links", "invite"),

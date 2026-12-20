@@ -22,6 +22,7 @@ export const EXAM_ADMIN_NAV = [
   ] },
   { group: 'Build exams', items: [
     { label: 'Tests & schedules', path: '/exam-admin/tests', icon: ClipboardList },
+    { label: 'Quick allocation', path: '/exam-admin/quick-allocate', icon: Zap },
     { label: 'Coding questions', path: '/exam-admin/questions', icon: FileCode2 },
     { label: 'MCQs', path: '/exam-admin/mcqs', icon: ListChecks },
     { label: 'Fill-in-blanks', path: '/exam-admin/fib', icon: TextCursorInput },

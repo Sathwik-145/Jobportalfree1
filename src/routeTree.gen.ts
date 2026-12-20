@@ -87,6 +87,7 @@ import { Route as ExamAdminMcqsRouteImport } from './routes/exam-admin.mcqs'
 import { Route as ExamAdminNotificationsRouteImport } from './routes/exam-admin.notifications'
 import { Route as ExamAdminProctoringRouteImport } from './routes/exam-admin.proctoring'
 import { Route as ExamAdminQuestionsRouteImport } from './routes/exam-admin.questions'
+import { Route as ExamAdminQuickAllocateRouteImport } from './routes/exam-admin.quick-allocate'
 import { Route as ExamAdminQuickRegistrationsRouteImport } from './routes/exam-admin.quick-registrations'
 import { Route as ExamAdminRecordingsRouteImport } from './routes/exam-admin.recordings'
 import { Route as ExamAdminReevaluationsRouteImport } from './routes/exam-admin.reevaluations'
@@ -118,6 +119,7 @@ import { Route as ApiPublicMockInterviewRouteImport } from './routes/api/public/
 import { Route as ApiPublicNotifyAdminRouteImport } from './routes/api/public/notify-admin'
 import { Route as ApiPublicPortalMailRouteImport } from './routes/api/public/portal-mail'
 import { Route as ApiPublicQueueResultRouteImport } from './routes/api/public/queue-result'
+import { Route as ApiPublicQuickAllocateRouteImport } from './routes/api/public/quick-allocate'
 import { Route as ApiPublicRecheckFibRouteImport } from './routes/api/public/recheck-fib'
 import { Route as ApiPublicRunMailScheduleRouteImport } from './routes/api/public/run-mail-schedule'
 import { Route as ApiPublicScheduleResultsRouteImport } from './routes/api/public/schedule-results'
@@ -516,6 +518,11 @@ const ExamAdminQuestionsRoute = ExamAdminQuestionsRouteImport.update({
   path: '/exam-admin/questions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExamAdminQuickAllocateRoute = ExamAdminQuickAllocateRouteImport.update({
+  id: '/exam-admin/quick-allocate',
+  path: '/exam-admin/quick-allocate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExamAdminQuickRegistrationsRoute =
   ExamAdminQuickRegistrationsRouteImport.update({
     id: '/exam-admin/quick-registrations',
@@ -676,6 +683,11 @@ const ApiPublicQueueResultRoute = ApiPublicQueueResultRouteImport.update({
   path: '/api/public/queue-result',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicQuickAllocateRoute = ApiPublicQuickAllocateRouteImport.update({
+  id: '/api/public/quick-allocate',
+  path: '/api/public/quick-allocate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicRecheckFibRoute = ApiPublicRecheckFibRouteImport.update({
   id: '/api/public/recheck-fib',
   path: '/api/public/recheck-fib',
@@ -787,6 +799,7 @@ export interface FileRoutesByFullPath {
   '/exam-admin/notifications': typeof ExamAdminNotificationsRoute
   '/exam-admin/proctoring': typeof ExamAdminProctoringRoute
   '/exam-admin/questions': typeof ExamAdminQuestionsRoute
+  '/exam-admin/quick-allocate': typeof ExamAdminQuickAllocateRoute
   '/exam-admin/quick-registrations': typeof ExamAdminQuickRegistrationsRoute
   '/exam-admin/recordings': typeof ExamAdminRecordingsRoute
   '/exam-admin/reevaluations': typeof ExamAdminReevaluationsRoute
@@ -821,6 +834,7 @@ export interface FileRoutesByFullPath {
   '/api/public/notify-admin': typeof ApiPublicNotifyAdminRoute
   '/api/public/portal-mail': typeof ApiPublicPortalMailRoute
   '/api/public/queue-result': typeof ApiPublicQueueResultRoute
+  '/api/public/quick-allocate': typeof ApiPublicQuickAllocateRoute
   '/api/public/recheck-fib': typeof ApiPublicRecheckFibRoute
   '/api/public/run-mail-schedule': typeof ApiPublicRunMailScheduleRoute
   '/api/public/schedule-results': typeof ApiPublicScheduleResultsRoute
@@ -904,6 +918,7 @@ export interface FileRoutesByTo {
   '/exam-admin/notifications': typeof ExamAdminNotificationsRoute
   '/exam-admin/proctoring': typeof ExamAdminProctoringRoute
   '/exam-admin/questions': typeof ExamAdminQuestionsRoute
+  '/exam-admin/quick-allocate': typeof ExamAdminQuickAllocateRoute
   '/exam-admin/quick-registrations': typeof ExamAdminQuickRegistrationsRoute
   '/exam-admin/recordings': typeof ExamAdminRecordingsRoute
   '/exam-admin/reevaluations': typeof ExamAdminReevaluationsRoute
@@ -938,6 +953,7 @@ export interface FileRoutesByTo {
   '/api/public/notify-admin': typeof ApiPublicNotifyAdminRoute
   '/api/public/portal-mail': typeof ApiPublicPortalMailRoute
   '/api/public/queue-result': typeof ApiPublicQueueResultRoute
+  '/api/public/quick-allocate': typeof ApiPublicQuickAllocateRoute
   '/api/public/recheck-fib': typeof ApiPublicRecheckFibRoute
   '/api/public/run-mail-schedule': typeof ApiPublicRunMailScheduleRoute
   '/api/public/schedule-results': typeof ApiPublicScheduleResultsRoute
@@ -1022,6 +1038,7 @@ export interface FileRoutesById {
   '/exam-admin/notifications': typeof ExamAdminNotificationsRoute
   '/exam-admin/proctoring': typeof ExamAdminProctoringRoute
   '/exam-admin/questions': typeof ExamAdminQuestionsRoute
+  '/exam-admin/quick-allocate': typeof ExamAdminQuickAllocateRoute
   '/exam-admin/quick-registrations': typeof ExamAdminQuickRegistrationsRoute
   '/exam-admin/recordings': typeof ExamAdminRecordingsRoute
   '/exam-admin/reevaluations': typeof ExamAdminReevaluationsRoute
@@ -1056,6 +1073,7 @@ export interface FileRoutesById {
   '/api/public/notify-admin': typeof ApiPublicNotifyAdminRoute
   '/api/public/portal-mail': typeof ApiPublicPortalMailRoute
   '/api/public/queue-result': typeof ApiPublicQueueResultRoute
+  '/api/public/quick-allocate': typeof ApiPublicQuickAllocateRoute
   '/api/public/recheck-fib': typeof ApiPublicRecheckFibRoute
   '/api/public/run-mail-schedule': typeof ApiPublicRunMailScheduleRoute
   '/api/public/schedule-results': typeof ApiPublicScheduleResultsRoute
@@ -1141,6 +1159,7 @@ export interface FileRouteTypes {
     | '/exam-admin/notifications'
     | '/exam-admin/proctoring'
     | '/exam-admin/questions'
+    | '/exam-admin/quick-allocate'
     | '/exam-admin/quick-registrations'
     | '/exam-admin/recordings'
     | '/exam-admin/reevaluations'
@@ -1175,6 +1194,7 @@ export interface FileRouteTypes {
     | '/api/public/notify-admin'
     | '/api/public/portal-mail'
     | '/api/public/queue-result'
+    | '/api/public/quick-allocate'
     | '/api/public/recheck-fib'
     | '/api/public/run-mail-schedule'
     | '/api/public/schedule-results'
@@ -1258,6 +1278,7 @@ export interface FileRouteTypes {
     | '/exam-admin/notifications'
     | '/exam-admin/proctoring'
     | '/exam-admin/questions'
+    | '/exam-admin/quick-allocate'
     | '/exam-admin/quick-registrations'
     | '/exam-admin/recordings'
     | '/exam-admin/reevaluations'
@@ -1292,6 +1313,7 @@ export interface FileRouteTypes {
     | '/api/public/notify-admin'
     | '/api/public/portal-mail'
     | '/api/public/queue-result'
+    | '/api/public/quick-allocate'
     | '/api/public/recheck-fib'
     | '/api/public/run-mail-schedule'
     | '/api/public/schedule-results'
@@ -1375,6 +1397,7 @@ export interface FileRouteTypes {
     | '/exam-admin/notifications'
     | '/exam-admin/proctoring'
     | '/exam-admin/questions'
+    | '/exam-admin/quick-allocate'
     | '/exam-admin/quick-registrations'
     | '/exam-admin/recordings'
     | '/exam-admin/reevaluations'
@@ -1409,6 +1432,7 @@ export interface FileRouteTypes {
     | '/api/public/notify-admin'
     | '/api/public/portal-mail'
     | '/api/public/queue-result'
+    | '/api/public/quick-allocate'
     | '/api/public/recheck-fib'
     | '/api/public/run-mail-schedule'
     | '/api/public/schedule-results'
@@ -1463,6 +1487,7 @@ export interface RootRouteChildren {
   ExamAdminNotificationsRoute: typeof ExamAdminNotificationsRoute
   ExamAdminProctoringRoute: typeof ExamAdminProctoringRoute
   ExamAdminQuestionsRoute: typeof ExamAdminQuestionsRoute
+  ExamAdminQuickAllocateRoute: typeof ExamAdminQuickAllocateRoute
   ExamAdminQuickRegistrationsRoute: typeof ExamAdminQuickRegistrationsRoute
   ExamAdminRecordingsRoute: typeof ExamAdminRecordingsRoute
   ExamAdminReevaluationsRoute: typeof ExamAdminReevaluationsRoute
@@ -1496,6 +1521,7 @@ export interface RootRouteChildren {
   ApiPublicNotifyAdminRoute: typeof ApiPublicNotifyAdminRoute
   ApiPublicPortalMailRoute: typeof ApiPublicPortalMailRoute
   ApiPublicQueueResultRoute: typeof ApiPublicQueueResultRoute
+  ApiPublicQuickAllocateRoute: typeof ApiPublicQuickAllocateRoute
   ApiPublicRecheckFibRoute: typeof ApiPublicRecheckFibRoute
   ApiPublicRunMailScheduleRoute: typeof ApiPublicRunMailScheduleRoute
   ApiPublicScheduleResultsRoute: typeof ApiPublicScheduleResultsRoute
@@ -2052,6 +2078,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExamAdminQuestionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/exam-admin/quick-allocate': {
+      id: '/exam-admin/quick-allocate'
+      path: '/exam-admin/quick-allocate'
+      fullPath: '/exam-admin/quick-allocate'
+      preLoaderRoute: typeof ExamAdminQuickAllocateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/exam-admin/quick-registrations': {
       id: '/exam-admin/quick-registrations'
       path: '/exam-admin/quick-registrations'
@@ -2269,6 +2302,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicQueueResultRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/quick-allocate': {
+      id: '/api/public/quick-allocate'
+      path: '/api/public/quick-allocate'
+      fullPath: '/api/public/quick-allocate'
+      preLoaderRoute: typeof ApiPublicQuickAllocateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/recheck-fib': {
       id: '/api/public/recheck-fib'
       path: '/api/public/recheck-fib'
@@ -2430,6 +2470,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExamAdminNotificationsRoute: ExamAdminNotificationsRoute,
   ExamAdminProctoringRoute: ExamAdminProctoringRoute,
   ExamAdminQuestionsRoute: ExamAdminQuestionsRoute,
+  ExamAdminQuickAllocateRoute: ExamAdminQuickAllocateRoute,
   ExamAdminQuickRegistrationsRoute: ExamAdminQuickRegistrationsRoute,
   ExamAdminRecordingsRoute: ExamAdminRecordingsRoute,
   ExamAdminReevaluationsRoute: ExamAdminReevaluationsRoute,
@@ -2463,6 +2504,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicNotifyAdminRoute: ApiPublicNotifyAdminRoute,
   ApiPublicPortalMailRoute: ApiPublicPortalMailRoute,
   ApiPublicQueueResultRoute: ApiPublicQueueResultRoute,
+  ApiPublicQuickAllocateRoute: ApiPublicQuickAllocateRoute,
   ApiPublicRecheckFibRoute: ApiPublicRecheckFibRoute,
   ApiPublicRunMailScheduleRoute: ApiPublicRunMailScheduleRoute,
   ApiPublicScheduleResultsRoute: ApiPublicScheduleResultsRoute,

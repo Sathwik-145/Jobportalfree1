@@ -6,6 +6,8 @@ import { useAuth } from '@/exam/contexts/ExamAuthContext';
 import { Exam } from '@/exam/types';
 import { generateId } from '@/exam/data/sampleData';
 import { buildStarterPack } from '@/exam/data/starterPack';
+import { buildSqlPack } from '@/exam/data/sqlPack';
+import { Link } from '@/lib/router-compat';
 import { Plus, Play, Calendar, StopCircle, Pencil, Trash2, X, Clock, FileCode2, Timer, TimerOff, Users, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { fetchExamCompletedStudentIds } from '@/exam/lib/supabase-helpers';
@@ -26,6 +28,14 @@ export default function ManageTests() {
     if (!newE.length) return toast.info('Starter tests are already added');
     setMcqs(prev => [...prev, ...newM]); setExams(prev => [...prev, ...newE]);
     toast.success(`Added ${newE.length} tests (as drafts) with ${newM.length} questions`);
+  };
+  const addSql = () => {
+    const pack = buildSqlPack();
+    const haveE = new Set(exams.map(e => e.id)); const haveM = new Set(mcqs.map(m => m.id));
+    const newE = pack.exams.filter(e => !haveE.has(e.id)); const newM = pack.mcqs.filter(m => !haveM.has(m.id));
+    if (!newE.length) return toast.info('SQL tests are already added');
+    setMcqs(prev => [...prev, ...newM]); setExams(prev => [...prev, ...newE]);
+    toast.success('Added 3 SQL tests (30 questions) as drafts');
   };
   const [editing, setEditing] = useState<Exam | null>(null);
   const [scheduleDate, setScheduleDate] = useState('');
@@ -591,6 +601,8 @@ export default function ManageTests() {
           <Button variant="outline" disabled={bulkBusy || !exams.length} onClick={() => changeAll('start')}><Play className="w-4 h-4" />Start all tests</Button>
           <Button variant="destructive" disabled={bulkBusy || !exams.length} onClick={() => changeAll('end')}><StopCircle className="w-4 h-4" />End all tests</Button>
           <button onClick={addStarter} className="flex flex-wrap items-center gap-2 px-4 h-10 rounded-lg border bg-card font-medium text-sm hover:bg-muted"><FileCode2 className="w-4 h-4" /> Add 20 starter tests</button>
+          <button onClick={addSql} className="flex flex-wrap items-center gap-2 px-4 h-10 rounded-lg border bg-card font-medium text-sm hover:bg-muted"><FileCode2 className="w-4 h-4" /> Add SQL tests</button>
+          <Link to="/exam-admin/quick-allocate" className="flex flex-wrap items-center gap-2 px-4 h-10 rounded-lg border bg-card font-medium text-sm hover:bg-muted"><Users className="w-4 h-4" /> Quick allocation</Link>
           <button onClick={() => setEditing(emptyExam())}
             className="flex flex-wrap items-center gap-2 px-4 h-10 bg-primary text-primary-foreground rounded-lg font-medium text-sm hover:opacity-90 active:scale-[0.98] transition-all">
             <Plus className="w-4 h-4" /> Create Test
@@ -650,6 +662,9 @@ export default function ManageTests() {
 
                 {exam.status === 'draft' && (
                   <div className="flex flex-wrap items-center gap-3 mt-4 pt-3 border-t">
+                    <Link to="/exam-admin/quick-allocate?mode=mcq" className="flex flex-wrap items-center gap-1.5 px-4 h-9 rounded-lg border text-sm font-medium hover:bg-muted" title="Give a random MCQ-only test to people by email">
+                      🎲 Allocate random MCQ tests
+                    </Link>
                     <button onClick={() => handleStart(exam.id)}
                       className="flex flex-wrap items-center gap-1.5 px-4 h-9 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:opacity-90 active:scale-[0.98] transition-all">
                       <Play className="w-3.5 h-3.5" /> Start Now
