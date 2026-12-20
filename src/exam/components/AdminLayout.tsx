@@ -13,7 +13,6 @@ import { toast } from 'sonner';
 import ThemeToggle from './ThemeToggle';
 import { useAdminPending } from '@/hooks/useAdminPending';
 import { useFeature } from '@/hooks/useFeature';
-import AdminCommandPalette from '@/components/AdminCommandPalette';
 
 /** One list drives the sidebar, the phone menu and the page title. */
 export const EXAM_ADMIN_NAV = [
@@ -117,7 +116,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="codexam-theme min-h-screen flex font-sans bg-background">
-      <AdminCommandPalette items={EXAM_ADMIN_NAV.flatMap(g => g.items.map(i => ({ label: i.label, to: i.path, group: `CodeXam · ${g.group}` })))} />
       {mobileOpen && <div className="fixed inset-0 z-40 bg-foreground/40 backdrop-blur-sm md:hidden" onClick={() => setMobileOpen(false)} />}
       <aside
         className={`codexam-sidebar cx-rail fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[17rem] shrink-0 flex-col transition-[transform,width] duration-300 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} md:sticky md:top-0 md:translate-x-0 ${collapsed ? 'md:w-[4.5rem]' : 'md:w-64'}`}
@@ -141,7 +139,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <div className={`shrink-0 px-3 pb-2 ${collapsed ? 'md:hidden' : ''}`}>
             <label className="cx-rail-search">
               <Search className="h-3.5 w-3.5 shrink-0 opacity-70" />
-              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a page…" aria-label="Find an admin page" />
+              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a page… (Ctrl K searches everything)" aria-label="Find an admin page" />
               {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><X className="h-3.5 w-3.5" /></button>}
             </label>
           </div>

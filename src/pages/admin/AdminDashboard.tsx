@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import AdminCommandPalette from "@/components/AdminCommandPalette";
 import { UpcomingFestivalsCard } from "@/components/UpcomingFestivals";
 import { Keyboard, Hammer, Lock, Rocket, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Link, Outlet, useLocation } from '@/lib/router-compat';
@@ -161,7 +160,6 @@ const AdminDashboard = () => {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <AdminCommandPalette items={allNavItems.map((i) => ({ label: i.label, to: i.to, group: i.group }))} />
       <Navbar />
       <HeadlineTicker />
       <div className="container max-w-7xl mx-auto py-4 px-4 md:py-8">

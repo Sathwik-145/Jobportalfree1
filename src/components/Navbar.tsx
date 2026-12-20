@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils";
 import { type NavItem } from "@/lib/navItems";
 import { useEverything, useFeature } from "@/hooks/useFeature";
 import EverythingMenu from "@/components/EverythingMenu";
+import { openGlobalSearch } from "@/components/GlobalSearch";
+import { Search as SearchIcon } from "lucide-react";
 
 type Item = NavItem;
 
@@ -92,6 +94,7 @@ function MobileDock() {
 }
 
 const Navbar = () => {
+  const searchFeat = useFeature("global-search");
   const resumeFeat = useFeature("resume-builder");
   const { user, isAdmin, isSubadmin, signOut } = useAuth();
   const navigate = useNavigate();
@@ -155,6 +158,13 @@ const Navbar = () => {
                 <ShieldCheck className="h-3.5 w-3.5" /> Admin
               </Link>
             )}
+            {searchFeat.on && (
+              <button type="button" onClick={openGlobalSearch} aria-label="Search (Ctrl K)"
+                className="hidden items-center gap-2 rounded-full border bg-background/60 px-3 py-1.5 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground md:inline-flex">
+                <SearchIcon className="h-3.5 w-3.5" /> Search <kbd className="keycap">{typeof navigator !== "undefined" && /Mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>
+              </button>
+            )}
+            {searchFeat.on && <button type="button" onClick={openGlobalSearch} aria-label="Search" className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted md:hidden"><SearchIcon className="h-4 w-4" /></button>}
             <ThemeToggle />
             {user && <ContactAdmin />}
             {user && <NotificationBell />}
