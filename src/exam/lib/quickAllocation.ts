@@ -46,3 +46,30 @@ export function pickRandomMcqExam<T extends ExamLike>(exams: T[], rand: () => nu
 }
 /** A test students can actually be given: not a draft and not empty. */
 export const allocatable = (e: ExamLike) => e.status !== 'draft' && (() => { const p = parts(e); return p.code + p.mcq + p.writing + p.fib > 0; })();
+
+/**
+ * One-click weekly plan: every student gets a random MCQ-only test for each upcoming day.
+ * Tests the student already submitted are skipped, and a test is not repeated until all others were used.
+ * Past days in `existing` are kept as they are.
+ */
+export function randomMcqPlan(opts: {
+  studentIds: string[]; days: string[]; today: string; exams: ExamLike[]; completed?: Record<string, Set<string>>;
+  existing?: Record<string, Record<string, string | string[]>>; rand?: () => number;
+}) {
+  const rand = opts.rand || Math.random;
+  const plan: Record<string, Record<string, string | string[]>> = { ...(opts.existing || {}) };
+  const noTest: string[] = []; let assignedDays = 0;
+  for (const sid of opts.studentIds) {
+    const pool = opts.exams.filter(e => e.status !== 'draft' && isMcqOnly(e) && !opts.completed?.[sid]?.has(e.id)).map(e => e.id);
+    const days: Record<string, string | string[]> = {};
+    for (const [d, v] of Object.entries(plan[sid] || {})) if (d < opts.today) days[d] = v;
+    if (!pool.length) { noTest.push(sid); plan[sid] = days; continue; }
+    let deck: string[] = [];
+    for (const d of opts.days.filter(d => d >= opts.today)) {
+      if (!deck.length) { deck = [...pool]; for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } }
+      days[d] = [deck.pop() as string]; assignedDays++;
+    }
+    plan[sid] = days;
+  }
+  return { plan, noTest, assignedDays };
+}

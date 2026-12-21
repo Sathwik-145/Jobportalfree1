@@ -662,8 +662,8 @@ export default function ManageTests() {
 
                 {exam.status === 'draft' && (
                   <div className="flex flex-wrap items-center gap-3 mt-4 pt-3 border-t">
-                    <Link to="/exam-admin/quick-allocate?mode=mcq" className="flex flex-wrap items-center gap-1.5 px-4 h-9 rounded-lg border text-sm font-medium hover:bg-muted" title="Give a random MCQ-only test to people by email">
-                      🎲 Allocate random MCQ tests
+                    <Link to="/exam-admin/settings?tab=schedules" className="flex flex-wrap items-center gap-1.5 px-4 h-9 rounded-lg border text-sm font-medium hover:bg-muted" title="Open Schedules: one click gives every student a random MCQ test each day">
+                      🎲 Random MCQ tests (scheduled mails)
                     </Link>
                     <button onClick={() => handleStart(exam.id)}
                       className="flex flex-wrap items-center gap-1.5 px-4 h-9 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:opacity-90 active:scale-[0.98] transition-all">

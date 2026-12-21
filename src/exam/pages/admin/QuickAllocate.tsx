@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Zap, Mail, Shuffle, Send, Eye, Copy, Check, Database, Clock, ArrowLeft } from 'lucide-react';
 import { Link } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
+import AdminLayout from '@/exam/components/AdminLayout';
 import { useAuth } from '@/exam/contexts/ExamAuthContext';
 import { fetchSettings } from '@/exam/lib/codexamSettings';
 import { mailRequestHeaders } from '@/exam/lib/mailRequest';
@@ -79,6 +80,7 @@ export default function QuickAllocate() {
   const reset = () => { setPreview(null); setDone(null); setPeople(''); };
 
   return (
+    <AdminLayout>
     <div className="mx-auto max-w-4xl space-y-5 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -170,5 +172,6 @@ export default function QuickAllocate() {
         </div>
       )}
     </div>
+    </AdminLayout>
   );
 }

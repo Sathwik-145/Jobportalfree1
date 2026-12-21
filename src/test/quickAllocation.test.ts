@@ -46,3 +46,25 @@ describe("SQL test pack", () => {
     expect(new Set(mcqs.map(m => m.id)).size).toBe(30);
   });
 });
+
+import { randomMcqPlan } from "@/exam/lib/quickAllocation";
+describe("random MCQ week plan", () => {
+  const exams = [
+    { id: "m1", status: "active", mcqIds: [1], questionIds: [] }, { id: "m2", status: "scheduled", mcqIds: [1] },
+    { id: "m3", status: "active", mcqIds: [1] }, { id: "c1", status: "active", mcqIds: [1], questionIds: [1] }, { id: "d1", status: "draft", mcqIds: [1] },
+  ];
+  const days = ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"];
+  it("gives each student one MCQ-only test per upcoming day, no repeats before the pool is used", () => {
+    const r = randomMcqPlan({ studentIds: ["a", "b"], days, today: "2026-12-21", exams, existing: { a: { "2026-12-20": ["old"] } } });
+    expect(r.assignedDays).toBe(8);
+    expect(Object.keys(r.plan.a)).toEqual(["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"]);
+    expect(r.plan.a["2026-12-20"]).toEqual(["old"]);
+    const first3 = ["2026-12-21", "2026-12-22", "2026-12-23"].map(d => (r.plan.a[d] as string[])[0]);
+    expect(new Set(first3).size).toBe(3);
+    for (const sid of ["a", "b"]) for (const v of Object.values(r.plan[sid])) for (const id of v as string[]) expect(["m1", "m2", "m3", "old"]).toContain(id);
+  });
+  it("skips submitted tests and reports students with none left", () => {
+    const r = randomMcqPlan({ studentIds: ["a", "b"], days, today: "2026-12-21", exams, completed: { a: new Set(["m1", "m2", "m3"]) } });
+    expect(r.noTest).toEqual(["a"]); expect(Object.keys(r.plan.a)).toHaveLength(0); expect(Object.keys(r.plan.b)).toHaveLength(4);
+  });
+});

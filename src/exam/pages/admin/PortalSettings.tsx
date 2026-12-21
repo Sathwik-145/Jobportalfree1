@@ -524,6 +524,7 @@ export default function PortalSettings() {
                       <label className="flex items-center gap-2"><input type="radio" checked={sch.assignMode === 'same' || !sch.assignMode} onChange={() => setSch({ ...sch, assignMode: 'same' })} /> Same test for everyone</label>
                       <label className="flex items-center gap-2"><input type="radio" checked={sch.assignMode === 'different'} onChange={() => setSch({ ...sch, assignMode: 'different' })} /> Different per student</label>
                       <label className="flex items-center gap-2"><input type="radio" checked={sch.assignMode === 'daily'} onChange={() => setSch({ ...sch, assignMode: 'daily' })} /> Different test every day</label>
+                      <button type="button" onClick={() => setSch({ ...sch, assignMode: 'daily', randomMcqPending: true })} className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-0.5 text-xs font-semibold text-primary hover:bg-primary/20">🎲 Allocate random MCQ tests (one click)</button>
                     </div>
                     <div>
                       <p className="text-xs font-medium mb-1">{sch.assignMode === 'different' || sch.assignMode === 'daily' ? 'Default test (optional fallback)' : 'Test'}</p>

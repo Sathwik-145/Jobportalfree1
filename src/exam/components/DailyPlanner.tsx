@@ -5,6 +5,8 @@ import { CalendarDays, Wand2, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/db-client';
 import { readCompletedExams } from '@/exam/lib/dailyAssignments';
+import { randomMcqPlan, mcqOnlyExams } from '@/exam/lib/quickAllocation';
+import { toast } from 'sonner';
 
 /** Plans a different test per day for each student (sch.dailyPlan[studentId][yyyy-MM-dd] = examId). */
 export default function DailyPlanner({ sch, setSch, students, exams, contacts }) {
@@ -14,8 +16,9 @@ export default function DailyPlanner({ sch, setSch, students, exams, contacts })
   const [rotation, setRotation] = useState<string[]>([]);
   const plan = sch.dailyPlan || {};
   const [completed, setCompleted] = useState<Record<string, Set<string>>>({});
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    readCompletedExams(supabase, exams, pool.map(s => s.id)).then(setCompleted).catch(console.error);
+    readCompletedExams(supabase, exams, pool.map(s => s.id)).then(c => { setCompleted(c); setLoaded(true); }).catch(e => { console.error(e); setLoaded(true); });
   }, [exams, students, sch.recipients, sch.studentIds]);
   const eligible = studentId => exams.filter(ex => ex.status !== 'draft' && !completed[studentId]?.has(ex.id));
 
@@ -60,6 +63,18 @@ export default function DailyPlanner({ sch, setSch, students, exams, contacts })
     });
     setSch({ ...sch, dailyPlan: next });
   };
+  const mcqCount = mcqOnlyExams(exams).length;
+  const randomMcqAll = () => {
+    const r = randomMcqPlan({ studentIds: pool.map(s => s.id), days, today, exams, completed, existing: plan });
+    if (!r.assignedDays) { if (sch.randomMcqPending) setSch({ ...sch, randomMcqPending: false }); } 
+    if (!r.assignedDays) return toast.error(mcqCount ? 'Every student has already submitted all MCQ-only tests.' : 'No started or scheduled MCQ-only test exists yet. Start one in Tests & schedules.');
+    setSch({ ...sch, assignMode: 'daily', dailyPlan: r.plan, randomMcqPending: false });
+    toast.success(`Random MCQ tests planned for ${pool.length - r.noTest.length} student${pool.length - r.noTest.length === 1 ? '' : 's'} (${r.assignedDays} days). Check the table below, then save the schedule.${r.noTest.length ? ` ${r.noTest.length} had no MCQ test left.` : ''}`);
+  };
+  // The one-click button in the schedule form sets randomMcqPending; run it once the submitted tests are known.
+  useEffect(() => {
+    if (sch.randomMcqPending && loaded) { randomMcqAll(); }
+  }, [sch.randomMcqPending, loaded]);
   const title = id => exams.find(e => e.id === id)?.title || '—';
   const planned = pool.filter(s => Object.keys(plan[s.id] || {}).some(d => upcoming.includes(d)));
   const titles = (studentId, d) => listFor(studentId, d).map(title).join(', ');
@@ -68,6 +83,7 @@ export default function DailyPlanner({ sch, setSch, students, exams, contacts })
     <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-3 min-w-0">
       <p className="text-xs font-semibold flex items-center gap-1.5"><CalendarDays className="w-4 h-4 text-primary" /> Different test every day</p>
       <Button type="button" size="sm" variant="outline" onClick={fillUnsubmitted} disabled={!pool.length || !Object.keys(completed).length}><Wand2 className="w-4 h-4" />Assign unsubmitted tests to all {sch.recipients === 'selected' ? 'selected ' : ''}students</Button>
+      <Button type="button" size="sm" onClick={randomMcqAll} disabled={!pool.length || !days.length}>🎲 Allocate random MCQ tests to all {sch.recipients === 'selected' ? 'selected students' : 'students'} ({mcqCount} MCQ test{mcqCount === 1 ? '' : 's'})</Button>
       <p className="text-[11px] text-muted-foreground">Tap one or more tests per day. Each scheduled day, the student gets that day's tests by email (with the date & start time) and it is assigned automatically.</p>
       <select value={sid} onChange={e => setSid(e.target.value)} className="w-full h-9 rounded-lg border bg-background px-2 text-sm">
         <option value="">— Choose student —</option>
@@ -110,7 +126,7 @@ export default function DailyPlanner({ sch, setSch, students, exams, contacts })
         </>
       )}
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">Upcoming 5 days</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">Allocated tests · upcoming 5 days</p>
         {planned.length === 0 ? <p className="text-xs text-muted-foreground">Nothing planned yet.</p> : (
           <div className="overflow-auto rounded-lg border bg-background">
             <table className="w-full text-[11px]">
