@@ -13,8 +13,8 @@ describe("auto text colour", () => {
   it("uses dark text on the site's orange accent", () => expect(readableOn("18 94% 56%")).toBe("228 42% 12%"));
 });
 describe("home design options", () => {
-  it("adds five designs while preserving the existing five", () => {
-    expect(LANDING_TEMPLATES.map(t => t.id)).toEqual(["classic", "spotlight", "aurora", "midnight", "editorial", "studio", "horizon", "mosaic", "pulse", "atelier"]);
+  it("keeps the previous ten designs in order and adds Nova and Bento after them", () => {
+    expect(LANDING_TEMPLATES.map(t => t.id)).toEqual(["classic", "spotlight", "aurora", "midnight", "editorial", "studio", "horizon", "mosaic", "pulse", "atelier", "nova", "bento"]);
   });
   it("recognises every saved design", () => LANDING_TEMPLATES.forEach(t => expect(validLandingTemplate(t.id)).toBe(t.id)));
 });
