@@ -5,6 +5,7 @@ import { ArrowRight, CheckCircle2, MapPin, Sparkles, Building2, Flame, Clock } f
 import { Card, CardContent } from "@/components/ui/card";
 import type { LandingTemplateId } from "@/lib/landingTemplates";
 import ModernLandingHero from "./ModernLandingHero";
+import NewLandingHero from "./NewLandingHero";
 
 type Icon = ComponentType<{ className?: string }>;
 export interface HeroStat { icon: Icon; label: string; value: string; sub: string }
@@ -90,6 +91,7 @@ export default function LandingHero(p: LandingHeroProps) {
 }
 
 function LandingHeroContent(p: LandingHeroProps) {
+  if (p.template === "nova" || p.template === "bento") return <NewLandingHero {...p} />;
   if (["studio", "horizon", "mosaic", "pulse", "atelier"].includes(p.template)) return <ModernLandingHero {...p} />;
   const art = p.festivalArt ? <div className="absolute -right-4 -top-28 z-10 hidden w-28 rotate-6 xl:block [&_.festival-art-caption]:!hidden">{p.festivalArt}</div> : null;
 

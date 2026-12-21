@@ -670,3 +670,19 @@ h1.font-display { text-wrap: balance; }
 @keyframes keycap-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 .keycap-float { animation: keycap-float 2.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .keycap, .keycap[data-active="true"], .shortcut-rise, .keycap-float { animation: none; transition: none; } }
+
+/* ---- New home designs: Nova and Bento ---- */
+.hero-nova, .hero-bento { background: hsl(var(--background)); color: hsl(var(--foreground)); }
+.hero-nova { background: radial-gradient(1200px 500px at 50% -10%, hsl(var(--primary) / .14), transparent 70%), hsl(var(--background)); }
+.nova-blob { position: absolute; border-radius: 9999px; filter: blur(70px); pointer-events: none; opacity: .5; }
+.nova-blob-a { width: 26rem; height: 26rem; left: -6rem; top: -7rem; background: hsl(var(--primary) / .35); animation: nova-float 14s ease-in-out infinite; }
+.nova-blob-b { width: 22rem; height: 22rem; right: -5rem; top: 4rem; background: hsl(var(--accent) / .3); animation: nova-float 17s ease-in-out infinite reverse; }
+.nova-blob-c { width: 18rem; height: 18rem; left: 40%; bottom: -8rem; background: hsl(var(--secondary) / .3); animation: nova-float 20s ease-in-out infinite; }
+@keyframes nova-float { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(2.5rem, 1.5rem, 0) scale(1.08); } }
+.nova-title { font-size: clamp(2.4rem, 6.5vw, 4.6rem); line-height: 1.02; letter-spacing: -.035em; }
+.nova-title-left { font-size: clamp(2.1rem, 4.6vw, 3.6rem); }
+.nova-pill { background: hsl(var(--card) / .8); border: 1px solid hsl(var(--border)); backdrop-filter: blur(10px); }
+.nova-card { background: hsl(var(--card) / .85); border: 1px solid hsl(var(--border) / .8); backdrop-filter: blur(12px); box-shadow: var(--shadow-soft); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+a.nova-card:hover, .nova-launch:hover { transform: translateY(-3px); border-color: hsl(var(--primary) / .5); box-shadow: var(--shadow-lift); }
+.nova-scroll { scrollbar-width: none; } .nova-scroll::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { .nova-blob { animation: none; } .nova-card { transition: none; } }

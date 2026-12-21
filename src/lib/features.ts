@@ -42,6 +42,8 @@ export const FEATURES: FeatureDef[] = [
     description: "A row of the last jobs the visitor opened, so they can get back quickly.", whenOff: "The row is hidden.", testPath: "/jobs" },
   { id: "global-search", name: "Search everywhere (Ctrl+K)", isNew: true, defaultPublished: false, where: "Every page · top bar",
     description: "Press Ctrl+K (⌘K on Mac) or tap the Search button on any page, including the landing page, to jump to pages and jobs. Admins also find admin and CodeXam pages, e.g. typing “exam settings”.", whenOff: "The shortcut and the Search button are hidden.", testPath: "/" },
+  { id: "landing-new-designs", name: "New home designs (Nova, Bento)", isNew: true, defaultPublished: false, where: "Home page",
+    description: "Two new home page looks you can pick in Admin → Landing page (or Edit on the home page). The old designs stay as they are.", whenOff: "If one of these is chosen, visitors still see the Classic design. Admins see the new one marked as preview.", testPath: "/" },
   { id: "exam-admin-tabs", name: "CodeXam grouped tabs", isNew: true, defaultPublished: true, where: "CodeXam admin",
     description: "Pages that belong together (question types, sign-ups, monitoring, results) get a tab strip at the top so you can switch without the sidebar.", whenOff: "Only the sidebar is shown, as before.", testPath: "/exam-admin" },
   { id: "resume-builder", name: "Resume builder", isNew: false, defaultPublished: true, where: "/resume-builder",

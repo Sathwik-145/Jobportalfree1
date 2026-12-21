@@ -29,7 +29,8 @@ import TestimonialsMarquee from "@/components/TestimonialsMarquee";
 import { useSiteSettings, writeSettings, DEFAULT_SETTINGS } from "@/lib/siteSettings";
 import { useFestival, festivalRange } from "@/lib/festivals";
 import { artworkDuration, useFestivalArtwork } from "@/lib/festivalArtwork";
-import { LANDING_TEMPLATES, validLandingTemplate } from "@/lib/landingTemplates";
+import { LANDING_TEMPLATES, NEW_LANDING_TEMPLATES, validLandingTemplate } from "@/lib/landingTemplates";
+import { useFeature } from "@/hooks/useFeature";
 import LandingHero from "@/components/landing/LandingHero";
 import FestivalArt from "@/components/FestivalArt";
 import { toast } from "sonner";
@@ -81,7 +82,9 @@ const Index = () => {
   const [saving, setSaving] = useState(false);
   useEffect(() => { if (!editing) setDraft(settings); }, [settings, editing]);
   const visible = editing ? draft : settings;
-  const template = validLandingTemplate(visible.landingTemplate);
+  const newDesigns = useFeature("landing-new-designs");
+  const chosenTemplate = validLandingTemplate(visible.landingTemplate);
+  const template = NEW_LANDING_TEMPLATES.includes(chosenTemplate) && !newDesigns.on ? "classic" : chosenTemplate;
   const saveLanding = async () => { setSaving(true); try { await writeSettings(draft); setEditing(false); toast.success('Landing page saved for everyone'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save'); } finally { setSaving(false); } };
 
   useEffect(() => {
@@ -169,7 +172,7 @@ const Index = () => {
       <PromoBanner />
       {isAdmin && <div className="container flex flex-wrap justify-end gap-2 py-3">{editing ? <><Button disabled={saving} onClick={saveLanding}><Save className="w-4 h-4 mr-2" />{saving ? 'Saving…' : 'Save changes'}</Button><Button variant="outline" onClick={() => setDraft(DEFAULT_SETTINGS)}><RotateCcw className="w-4 h-4 mr-2" />Restore defaults</Button><Button variant="ghost" onClick={() => setEditing(false)}><X className="w-4 h-4 mr-2" />Cancel</Button></> : <Button variant="outline" onClick={() => { setDraft(settings); setEditing(true); }}><Pencil className="w-4 h-4 mr-2" />Edit this page</Button>}</div>}
 
-      {isAdmin && editing && <div className="container px-4 pb-3"><p className="text-sm font-semibold mb-2">Home page design</p><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{LANDING_TEMPLATES.map(t => <Button key={t.id} type="button" variant="outline" aria-pressed={template === t.id} onClick={() => setDraft({ ...draft, landingTemplate: t.id })} className={`h-auto min-w-0 flex-col items-start whitespace-normal rounded-lg p-3 text-left ${template === t.id ? "border-primary ring-2 ring-primary/30 bg-primary/5" : "border-border bg-card hover:border-primary/40"}`}><span aria-hidden="true" className="mb-1 flex w-full gap-1"><span className="h-2 flex-1 rounded-full bg-primary" /><span className="h-2 flex-1 rounded-full bg-secondary" /><span className="h-2 flex-1 rounded-full bg-accent" /></span><span className="block text-sm font-semibold">{t.name}</span><span className="block text-xs font-normal text-muted-foreground">{t.description}</span></Button>)}</div></div>}
+      {isAdmin && editing && <div className="container px-4 pb-3"><p className="text-sm font-semibold mb-2">Home page design</p><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{LANDING_TEMPLATES.map(t => <Button key={t.id} type="button" variant="outline" aria-pressed={template === t.id} onClick={() => setDraft({ ...draft, landingTemplate: t.id })} className={`h-auto min-w-0 flex-col items-start whitespace-normal rounded-lg p-3 text-left ${template === t.id ? "border-primary ring-2 ring-primary/30 bg-primary/5" : "border-border bg-card hover:border-primary/40"}`}><span aria-hidden="true" className="mb-1 flex w-full gap-1"><span className="h-2 flex-1 rounded-full bg-primary" /><span className="h-2 flex-1 rounded-full bg-secondary" /><span className="h-2 flex-1 rounded-full bg-accent" /></span><span className="block text-sm font-semibold">{t.name}{(t as any).isNew && <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary-foreground">New</span>}</span><span className="block text-xs font-normal text-muted-foreground">{t.description}</span></Button>)}</div></div>}
 
       {template !== "classic" ? (
         <LandingHero
