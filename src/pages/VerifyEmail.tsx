@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, XCircle } from "lucide-react";
 import LogoSpinner from "@/components/LogoSpinner";
+import { announceVerified } from "@/lib/verifyFlow";
 
 export default function VerifyEmail() {
   const [params] = useSearchParams();
@@ -12,7 +13,7 @@ export default function VerifyEmail() {
 
   useEffect(() => {
     const token = params.get("token") || "";
-    supabase.rpc("verify_email_token", { _token: token }).then(({ data }) => setState(data ? "ok" : "bad"));
+    supabase.rpc("verify_email_token", { _token: token }).then(({ data }) => { if (data) announceVerified(); setState(data ? "ok" : "bad"); });
   }, [params]);
 
   return (
@@ -23,7 +24,7 @@ export default function VerifyEmail() {
           {state === "ok" && (<>
             <CheckCircle2 className="w-14 h-14 text-primary mx-auto mb-3" />
             <h1 className="text-xl font-bold mb-1">Email verified!</h1>
-            <p className="text-sm text-muted-foreground mb-6">You can log in now.</p>
+            <p className="text-sm text-muted-foreground mb-6">If you still have the sign-up page open, it is signing you in right now. Otherwise, log in below.</p>
             <Link to="/login"><Button className="w-full">Go to Login</Button></Link>
           </>)}
           {state === "bad" && (<>

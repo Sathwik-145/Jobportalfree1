@@ -1,5 +1,6 @@
 import { useState } from "react";
 import AuthShell from "@/components/AuthShell";
+import VerifyPending from "@/components/VerifyPending";
 import { Link, useNavigate } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { notifyAdmin } from '@/lib/notifyAdmin';
 const Register = () => {
   const [form, setForm] = useState({ email: "", password: "", fullName: "", phone: "", college: "", degree: "" });
   const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<{ email: string; password: string } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -40,8 +42,7 @@ const Register = () => {
       if (prof && prof.email_verified === false) {
         await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.email }) }).catch(() => {});
         await supabase.auth.signOut();
-        toast({ title: "Verify your email", description: "We sent a verification link to your email. Click it, then log in." });
-        navigate("/login");
+        setPending({ email: form.email, password: form.password });
         setLoading(false);
         return;
       }
@@ -59,8 +60,8 @@ const Register = () => {
   };
 
   return (
-    <AuthShell title="Create your free account" subtitle="Takes a minute. No fees, ever.">
-        <div>
+    <AuthShell title={pending ? "Verify your email" : "Create your free account"} subtitle={pending ? "One quick step before you start." : "Takes a minute. No fees, ever."}>
+        {pending ? <VerifyPending email={pending.email} password={pending.password} onBack={() => setPending(null)} /> : <div>
           <form onSubmit={handleRegister} className="space-y-4">
             <div className="space-y-2">
               <Label>Full Name *</Label>
@@ -111,7 +112,7 @@ const Register = () => {
             Already have an account?{" "}
             <Link to="/login" className="text-primary hover:underline font-medium">Sign In</Link>
           </div>
-        </div>
+        </div>}
       </AuthShell>
   );
 };

@@ -1,6 +1,7 @@
 import { startAdminSession } from "@/lib/adminSessions";
 import { useState } from "react";
 import AuthShell from "@/components/AuthShell";
+import VerifyPending from "@/components/VerifyPending";
 import { Link, useNavigate } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<{ email: string; password: string } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -37,7 +39,7 @@ const Login = () => {
       if (prof && prof.email_verified === false) {
         await supabase.auth.signOut();
         await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }).catch(() => {});
-        toast({ title: "Email not verified", description: "We sent you a new verification link. Please check your inbox.", variant: "destructive" });
+        setPending({ email, password });
         setLoading(false);
         return;
       }
@@ -56,8 +58,8 @@ const Login = () => {
   };
 
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to apply, track applications and get job alerts.">
-        <div>
+    <AuthShell title={pending ? "Verify your email" : "Welcome back"} subtitle={pending ? "Your email is not verified yet." : "Sign in to apply, track applications and get job alerts."}>
+        {pending ? <VerifyPending email={pending.email} password={pending.password} onBack={() => setPending(null)} /> : <div>
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -91,7 +93,7 @@ const Login = () => {
             <span><span className="block font-semibold text-foreground">Taking a CodeXam exam?</span><span className="text-xs text-muted-foreground">Use the separate exam login with your exam ID.</span></span>
             <span className="font-semibold text-primary">Exam login →</span>
           </Link>
-        </div>
+        </div>}
       </AuthShell>
   );
 };
