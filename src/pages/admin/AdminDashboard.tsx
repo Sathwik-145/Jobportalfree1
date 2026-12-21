@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { UpcomingFestivalsCard } from "@/components/UpcomingFestivals";
-import { Keyboard, Hammer, Lock, Rocket, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Gauge, Keyboard, Hammer, Lock, Rocket, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Link, Outlet, useLocation } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -143,6 +143,7 @@ const AdminDashboard = () => {
     { group: "Learning", to: "/certifications", label: "Edit Certifications", icon: Award, perm: null, adminOnly: true, external: true },
     { group: "CodeXam exams", to: "/exam-admin", label: "Open CodeXam admin", icon: Code2, perm: null, adminOnly: true, external: true },
     { group: "Security", to: "/admin/controls", label: "Admin Controls", icon: SlidersHorizontal, perm: null, adminOnly: true },
+    { group: "Security", to: "/admin/rate-limits", label: "Rate limits", icon: Gauge, perm: null, adminOnly: true },
     { group: "Security", to: "/admin/security", label: "Admin Password", icon: KeyRound, perm: null, adminOnly: true },
     { group: "Security", to: "/admin/sub-admins", label: "Sub-Admins", icon: UserPlus, perm: null, adminOnly: true },
     { group: "Security", to: "/admin/backup", label: "Backup", icon: DatabaseBackup, perm: null, adminOnly: true },

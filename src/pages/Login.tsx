@@ -2,6 +2,7 @@ import { startAdminSession } from "@/lib/adminSessions";
 import { useState } from "react";
 import AuthShell from "@/components/AuthShell";
 import VerifyPending from "@/components/VerifyPending";
+import { rateGate, serviceLimitMessage } from "@/lib/rateGate";
 import { Link, useNavigate } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
 import { Button } from "@/components/ui/button";
@@ -25,9 +26,12 @@ const Login = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    const gate = await rateGate("login", email);
+    if (!gate.ok) { toast({ title: "Too many attempts", description: gate.message, variant: "destructive" }); setLoading(false); return; }
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      toast({ title: "Login failed", description: error.message, variant: "destructive" });
+      const limited = serviceLimitMessage(error, email);
+      toast({ title: limited ? "Rate limit exceeded" : "Login failed", description: limited || error.message, variant: "destructive" });
       setLoading(false);
       return;
     }

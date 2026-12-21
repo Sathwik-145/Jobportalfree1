@@ -29,7 +29,7 @@ export const ADMIN_PAGES: SearchEntry[] = [
   A("Website", "Headlines", "/admin/headlines", "can_manage_headlines", "ticker news"), A("Website", "Banners", "/admin/promo-banners", "can_manage_banners", "promo"),
   A("Website", "Resume templates (admin)", "/admin/templates", "can_manage_templates", "cv"),
   A("Learning", "Assessments (admin)", "/admin/assessments", null, "tests"), A("Learning", "Important concepts", "/admin/concepts", null, "notes revision"),
-  A("Security", "Admin controls", "/admin/controls", null, "approval sign in alerts"), A("Security", "Admin password", "/admin/security", null, "change"),
+  A("Security", "Admin controls", "/admin/controls", null, "approval sign in alerts"), A("Security", "Rate limits", "/admin/rate-limits", null, "blocked too many attempts reset limit exempt"), A("Security", "Admin password", "/admin/security", null, "change"),
   A("Security", "Sub-admins", "/admin/sub-admins", null, "team permissions"), A("Security", "Backup", "/admin/backup", null, "export database"),
   A("Overview", "Admin dashboard", "/admin", null, "overview home"),
 ];

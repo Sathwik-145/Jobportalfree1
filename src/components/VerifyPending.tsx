@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/lib/db-client";
 import { toast } from "sonner";
 import { inboxLink, onVerified, resendWait } from "@/lib/verifyFlow";
+import { formatWait } from "@/lib/rate-limit";
 import { startAdminSession } from "@/lib/adminSessions";
 import { notifyAdmin } from "@/lib/notifyAdmin";
 
@@ -55,7 +56,9 @@ export default function VerifyPending({ email, password, onBack }: { email: stri
     setSending(true);
     try {
       const r = await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
-      if (r.ok) { toast.success("A new link is on its way"); setLastSent(Date.now()); } else toast.error("Could not send the email. Try again in a minute.");
+      if (r.ok) { toast.success("A new link is on its way"); setLastSent(Date.now()); }
+      else if (r.status === 429) { const j = await r.json().catch(() => ({})); toast.error(`Too many emails requested. Try again in ${formatWait(Number(j?.retryAfterSec) || 60)}.`); setLastSent(Date.now()); }
+      else toast.error("Could not send the email. Try again in a minute.");
     } catch { toast.error("Could not send the email. Check your connection."); }
     setSending(false);
   };

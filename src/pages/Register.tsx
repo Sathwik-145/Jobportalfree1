@@ -1,6 +1,7 @@
 import { useState } from "react";
 import AuthShell from "@/components/AuthShell";
 import VerifyPending from "@/components/VerifyPending";
+import { rateGate, serviceLimitMessage } from "@/lib/rateGate";
 import { Link, useNavigate } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
 import { Button } from "@/components/ui/button";
@@ -29,13 +30,16 @@ const Register = () => {
       return;
     }
     setLoading(true);
+    const gate = await rateGate("signup", form.email);
+    if (!gate.ok) { toast({ title: "Too many attempts", description: gate.message, variant: "destructive" }); setLoading(false); return; }
     const { data, error } = await supabase.auth.signUp({
       email: form.email,
       password: form.password,
       options: { data: { full_name: form.fullName, phone: form.phone, college: form.college, degree: form.degree }, emailRedirectTo: `${window.location.origin}/login` },
     });
     if (error) {
-      toast({ title: "Registration failed", description: error.message, variant: "destructive" });
+      const limited = serviceLimitMessage(error, form.email);
+      toast({ title: limited ? "Rate limit exceeded" : "Registration failed", description: limited || error.message, variant: "destructive" });
     } else if (data.user) {
       notifyAdmin('user_registered');
       const { data: prof } = await supabase.from("profiles").select("email_verified").eq("user_id", data.user.id).maybeSingle();

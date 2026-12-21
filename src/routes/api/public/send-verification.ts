@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getSetting, sendGenericMails } from "@/lib/credential-mailer.server";
 import { mailAdminDb } from "@/lib/mail-auth.server";
 import { SYSTEM_TEMPLATES_KEY, resolveTemplate } from "@/lib/system-mail-templates";
+import { checkRate } from "@/lib/rate-limit.server";
+import { rateLimitMessage } from "@/lib/rate-limit";
 
 // Sends the "verify your email" link for a brand-new sign-up.
 // The token is only returned by the database when the server's private key matches.
@@ -20,6 +22,10 @@ export const Route = createFileRoute("/api/public/send-verification")({
         const { serverDb } = await import("@/lib/credential-mailer.server");
         const db = serverDb();
         const isAdmin = !!(await mailAdminDb(request));
+        if (!isAdmin) {
+          const limit = await checkRate(db, request, "verify_email", email).catch(() => ({ ok: true as const }));
+          if (!limit.ok) return Response.json({ error: "rate_limited", retryAfterSec: limit.retryAfterSec, message: rateLimitMessage(limit.retryAfterSec) }, { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } });
+        }
         const { data: token, error: rpcError } = await db.rpc("pending_verify_token", { _email: email });
         if (rpcError) {
           console.error("pending_verify_token failed:", rpcError.message);

@@ -60,6 +60,7 @@ import { Route as AdminManageJobsRouteImport } from './routes/admin.manage-jobs'
 import { Route as AdminMessagesRouteImport } from './routes/admin.messages'
 import { Route as AdminPostJobRouteImport } from './routes/admin.post-job'
 import { Route as AdminPromoBannersRouteImport } from './routes/admin.promo-banners'
+import { Route as AdminRateLimitsRouteImport } from './routes/admin.rate-limits'
 import { Route as AdminRecordingsRouteImport } from './routes/admin.recordings'
 import { Route as AdminRoadmapRouteImport } from './routes/admin.roadmap'
 import { Route as AdminSecurityRouteImport } from './routes/admin.security'
@@ -120,6 +121,8 @@ import { Route as ApiPublicNotifyAdminRouteImport } from './routes/api/public/no
 import { Route as ApiPublicPortalMailRouteImport } from './routes/api/public/portal-mail'
 import { Route as ApiPublicQueueResultRouteImport } from './routes/api/public/queue-result'
 import { Route as ApiPublicQuickAllocateRouteImport } from './routes/api/public/quick-allocate'
+import { Route as ApiPublicRateCheckRouteImport } from './routes/api/public/rate-check'
+import { Route as ApiPublicRateLimitsRouteImport } from './routes/api/public/rate-limits'
 import { Route as ApiPublicRecheckFibRouteImport } from './routes/api/public/recheck-fib'
 import { Route as ApiPublicRunMailScheduleRouteImport } from './routes/api/public/run-mail-schedule'
 import { Route as ApiPublicScheduleResultsRouteImport } from './routes/api/public/schedule-results'
@@ -380,6 +383,11 @@ const AdminPostJobRoute = AdminPostJobRouteImport.update({
 const AdminPromoBannersRoute = AdminPromoBannersRouteImport.update({
   id: '/promo-banners',
   path: '/promo-banners',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRateLimitsRoute = AdminRateLimitsRouteImport.update({
+  id: '/rate-limits',
+  path: '/rate-limits',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminRecordingsRoute = AdminRecordingsRouteImport.update({
@@ -688,6 +696,16 @@ const ApiPublicQuickAllocateRoute = ApiPublicQuickAllocateRouteImport.update({
   path: '/api/public/quick-allocate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicRateCheckRoute = ApiPublicRateCheckRouteImport.update({
+  id: '/api/public/rate-check',
+  path: '/api/public/rate-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicRateLimitsRoute = ApiPublicRateLimitsRouteImport.update({
+  id: '/api/public/rate-limits',
+  path: '/api/public/rate-limits',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicRecheckFibRoute = ApiPublicRecheckFibRouteImport.update({
   id: '/api/public/recheck-fib',
   path: '/api/public/recheck-fib',
@@ -775,6 +793,7 @@ export interface FileRoutesByFullPath {
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/post-job': typeof AdminPostJobRoute
   '/admin/promo-banners': typeof AdminPromoBannersRoute
+  '/admin/rate-limits': typeof AdminRateLimitsRoute
   '/admin/recordings': typeof AdminRecordingsRoute
   '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/security': typeof AdminSecurityRoute
@@ -835,6 +854,8 @@ export interface FileRoutesByFullPath {
   '/api/public/portal-mail': typeof ApiPublicPortalMailRoute
   '/api/public/queue-result': typeof ApiPublicQueueResultRoute
   '/api/public/quick-allocate': typeof ApiPublicQuickAllocateRoute
+  '/api/public/rate-check': typeof ApiPublicRateCheckRoute
+  '/api/public/rate-limits': typeof ApiPublicRateLimitsRoute
   '/api/public/recheck-fib': typeof ApiPublicRecheckFibRoute
   '/api/public/run-mail-schedule': typeof ApiPublicRunMailScheduleRoute
   '/api/public/schedule-results': typeof ApiPublicScheduleResultsRoute
@@ -894,6 +915,7 @@ export interface FileRoutesByTo {
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/post-job': typeof AdminPostJobRoute
   '/admin/promo-banners': typeof AdminPromoBannersRoute
+  '/admin/rate-limits': typeof AdminRateLimitsRoute
   '/admin/recordings': typeof AdminRecordingsRoute
   '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/security': typeof AdminSecurityRoute
@@ -954,6 +976,8 @@ export interface FileRoutesByTo {
   '/api/public/portal-mail': typeof ApiPublicPortalMailRoute
   '/api/public/queue-result': typeof ApiPublicQueueResultRoute
   '/api/public/quick-allocate': typeof ApiPublicQuickAllocateRoute
+  '/api/public/rate-check': typeof ApiPublicRateCheckRoute
+  '/api/public/rate-limits': typeof ApiPublicRateLimitsRoute
   '/api/public/recheck-fib': typeof ApiPublicRecheckFibRoute
   '/api/public/run-mail-schedule': typeof ApiPublicRunMailScheduleRoute
   '/api/public/schedule-results': typeof ApiPublicScheduleResultsRoute
@@ -1014,6 +1038,7 @@ export interface FileRoutesById {
   '/admin/messages': typeof AdminMessagesRoute
   '/admin/post-job': typeof AdminPostJobRoute
   '/admin/promo-banners': typeof AdminPromoBannersRoute
+  '/admin/rate-limits': typeof AdminRateLimitsRoute
   '/admin/recordings': typeof AdminRecordingsRoute
   '/admin/roadmap': typeof AdminRoadmapRoute
   '/admin/security': typeof AdminSecurityRoute
@@ -1074,6 +1099,8 @@ export interface FileRoutesById {
   '/api/public/portal-mail': typeof ApiPublicPortalMailRoute
   '/api/public/queue-result': typeof ApiPublicQueueResultRoute
   '/api/public/quick-allocate': typeof ApiPublicQuickAllocateRoute
+  '/api/public/rate-check': typeof ApiPublicRateCheckRoute
+  '/api/public/rate-limits': typeof ApiPublicRateLimitsRoute
   '/api/public/recheck-fib': typeof ApiPublicRecheckFibRoute
   '/api/public/run-mail-schedule': typeof ApiPublicRunMailScheduleRoute
   '/api/public/schedule-results': typeof ApiPublicScheduleResultsRoute
@@ -1135,6 +1162,7 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/post-job'
     | '/admin/promo-banners'
+    | '/admin/rate-limits'
     | '/admin/recordings'
     | '/admin/roadmap'
     | '/admin/security'
@@ -1195,6 +1223,8 @@ export interface FileRouteTypes {
     | '/api/public/portal-mail'
     | '/api/public/queue-result'
     | '/api/public/quick-allocate'
+    | '/api/public/rate-check'
+    | '/api/public/rate-limits'
     | '/api/public/recheck-fib'
     | '/api/public/run-mail-schedule'
     | '/api/public/schedule-results'
@@ -1254,6 +1284,7 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/post-job'
     | '/admin/promo-banners'
+    | '/admin/rate-limits'
     | '/admin/recordings'
     | '/admin/roadmap'
     | '/admin/security'
@@ -1314,6 +1345,8 @@ export interface FileRouteTypes {
     | '/api/public/portal-mail'
     | '/api/public/queue-result'
     | '/api/public/quick-allocate'
+    | '/api/public/rate-check'
+    | '/api/public/rate-limits'
     | '/api/public/recheck-fib'
     | '/api/public/run-mail-schedule'
     | '/api/public/schedule-results'
@@ -1373,6 +1406,7 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/post-job'
     | '/admin/promo-banners'
+    | '/admin/rate-limits'
     | '/admin/recordings'
     | '/admin/roadmap'
     | '/admin/security'
@@ -1433,6 +1467,8 @@ export interface FileRouteTypes {
     | '/api/public/portal-mail'
     | '/api/public/queue-result'
     | '/api/public/quick-allocate'
+    | '/api/public/rate-check'
+    | '/api/public/rate-limits'
     | '/api/public/recheck-fib'
     | '/api/public/run-mail-schedule'
     | '/api/public/schedule-results'
@@ -1522,6 +1558,8 @@ export interface RootRouteChildren {
   ApiPublicPortalMailRoute: typeof ApiPublicPortalMailRoute
   ApiPublicQueueResultRoute: typeof ApiPublicQueueResultRoute
   ApiPublicQuickAllocateRoute: typeof ApiPublicQuickAllocateRoute
+  ApiPublicRateCheckRoute: typeof ApiPublicRateCheckRoute
+  ApiPublicRateLimitsRoute: typeof ApiPublicRateLimitsRoute
   ApiPublicRecheckFibRoute: typeof ApiPublicRecheckFibRoute
   ApiPublicRunMailScheduleRoute: typeof ApiPublicRunMailScheduleRoute
   ApiPublicScheduleResultsRoute: typeof ApiPublicScheduleResultsRoute
@@ -1887,6 +1925,13 @@ declare module '@tanstack/react-router' {
       path: '/promo-banners'
       fullPath: '/admin/promo-banners'
       preLoaderRoute: typeof AdminPromoBannersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/rate-limits': {
+      id: '/admin/rate-limits'
+      path: '/rate-limits'
+      fullPath: '/admin/rate-limits'
+      preLoaderRoute: typeof AdminRateLimitsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/recordings': {
@@ -2309,6 +2354,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicQuickAllocateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/rate-check': {
+      id: '/api/public/rate-check'
+      path: '/api/public/rate-check'
+      fullPath: '/api/public/rate-check'
+      preLoaderRoute: typeof ApiPublicRateCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/rate-limits': {
+      id: '/api/public/rate-limits'
+      path: '/api/public/rate-limits'
+      fullPath: '/api/public/rate-limits'
+      preLoaderRoute: typeof ApiPublicRateLimitsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/recheck-fib': {
       id: '/api/public/recheck-fib'
       path: '/api/public/recheck-fib'
@@ -2375,6 +2434,7 @@ interface AdminRouteChildren {
   AdminMessagesRoute: typeof AdminMessagesRoute
   AdminPostJobRoute: typeof AdminPostJobRoute
   AdminPromoBannersRoute: typeof AdminPromoBannersRoute
+  AdminRateLimitsRoute: typeof AdminRateLimitsRoute
   AdminRecordingsRoute: typeof AdminRecordingsRoute
   AdminRoadmapRoute: typeof AdminRoadmapRoute
   AdminSecurityRoute: typeof AdminSecurityRoute
@@ -2409,6 +2469,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminMessagesRoute: AdminMessagesRoute,
   AdminPostJobRoute: AdminPostJobRoute,
   AdminPromoBannersRoute: AdminPromoBannersRoute,
+  AdminRateLimitsRoute: AdminRateLimitsRoute,
   AdminRecordingsRoute: AdminRecordingsRoute,
   AdminRoadmapRoute: AdminRoadmapRoute,
   AdminSecurityRoute: AdminSecurityRoute,
@@ -2505,6 +2566,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPortalMailRoute: ApiPublicPortalMailRoute,
   ApiPublicQueueResultRoute: ApiPublicQueueResultRoute,
   ApiPublicQuickAllocateRoute: ApiPublicQuickAllocateRoute,
+  ApiPublicRateCheckRoute: ApiPublicRateCheckRoute,
+  ApiPublicRateLimitsRoute: ApiPublicRateLimitsRoute,
   ApiPublicRecheckFibRoute: ApiPublicRecheckFibRoute,
   ApiPublicRunMailScheduleRoute: ApiPublicRunMailScheduleRoute,
   ApiPublicScheduleResultsRoute: ApiPublicScheduleResultsRoute,

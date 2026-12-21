@@ -9,6 +9,7 @@ export const ADMIN_EVENTS = {
   job_application: { title: 'applied for a job', where: '/admin/applications' },
   user_message: { title: 'sent a message to the admin', where: '/admin/messages' },
   admin_login: { title: 'signed in to the admin panel', where: '/admin/controls' },
+  rate_limited: { title: 'hit a rate limit', where: '/admin/rate-limits' },
   reevaluation: { title: 'requested result reevaluation', where: '/exam-admin/reevaluations' },
 } as const;
 export type AdminEvent = keyof typeof ADMIN_EVENTS;
