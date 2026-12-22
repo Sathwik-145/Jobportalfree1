@@ -1,7 +1,7 @@
 import { useState } from "react";
 import AuthShell from "@/components/AuthShell";
 import VerifyPending from "@/components/VerifyPending";
-import { rateGate, serviceLimitMessage } from "@/lib/rateGate";
+import { serviceLimitMessage } from "@/lib/rateGate";
 import { Link, useNavigate } from '@/lib/router-compat';
 import { supabase } from "@/lib/db-client";
 import { Button } from "@/components/ui/button";
@@ -30,9 +30,18 @@ const Register = () => {
       return;
     }
     setLoading(true);
-    const gate = await rateGate("signup", form.email);
-    if (!gate.ok) { toast({ title: "Too many attempts", description: gate.message, variant: "destructive" }); setLoading(false); return; }
-    const { data, error } = await supabase.auth.signUp({
+    // The server counts the attempt against the sign-up limit and, when it can, creates the account without the sign-in service's own email limit.
+    let created = false;
+    try {
+      const r = await fetch("/api/public/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.email, password: form.password, fullName: form.fullName, phone: form.phone, college: form.college, degree: form.degree }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 429) { toast({ title: "Too many attempts", description: j?.message || "Please wait a few minutes and try again.", variant: "destructive" }); setLoading(false); return; }
+      if (!r.ok && j?.error) { toast({ title: "Registration failed", description: j.error, variant: "destructive" }); setLoading(false); return; }
+      created = j?.mode === "created";
+    } catch { /* fall back to the normal sign-up */ }
+    const { data, error } = created
+      ? await supabase.auth.signInWithPassword({ email: form.email, password: form.password })
+      : await supabase.auth.signUp({
       email: form.email,
       password: form.password,
       options: { data: { full_name: form.fullName, phone: form.phone, college: form.college, degree: form.degree }, emailRedirectTo: `${window.location.origin}/login` },

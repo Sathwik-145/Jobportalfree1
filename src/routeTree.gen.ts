@@ -129,6 +129,7 @@ import { Route as ApiPublicScheduleResultsRouteImport } from './routes/api/publi
 import { Route as ApiPublicSendCredentialsRouteImport } from './routes/api/public/send-credentials'
 import { Route as ApiPublicSendResultsRouteImport } from './routes/api/public/send-results'
 import { Route as ApiPublicSendVerificationRouteImport } from './routes/api/public/send-verification'
+import { Route as ApiPublicSignupRouteImport } from './routes/api/public/signup'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -740,6 +741,11 @@ const ApiPublicSendVerificationRoute =
     path: '/api/public/send-verification',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicSignupRoute = ApiPublicSignupRouteImport.update({
+  id: '/api/public/signup',
+  path: '/api/public/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -862,6 +868,7 @@ export interface FileRoutesByFullPath {
   '/api/public/send-credentials': typeof ApiPublicSendCredentialsRoute
   '/api/public/send-results': typeof ApiPublicSendResultsRoute
   '/api/public/send-verification': typeof ApiPublicSendVerificationRoute
+  '/api/public/signup': typeof ApiPublicSignupRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -984,6 +991,7 @@ export interface FileRoutesByTo {
   '/api/public/send-credentials': typeof ApiPublicSendCredentialsRoute
   '/api/public/send-results': typeof ApiPublicSendResultsRoute
   '/api/public/send-verification': typeof ApiPublicSendVerificationRoute
+  '/api/public/signup': typeof ApiPublicSignupRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1107,6 +1115,7 @@ export interface FileRoutesById {
   '/api/public/send-credentials': typeof ApiPublicSendCredentialsRoute
   '/api/public/send-results': typeof ApiPublicSendResultsRoute
   '/api/public/send-verification': typeof ApiPublicSendVerificationRoute
+  '/api/public/signup': typeof ApiPublicSignupRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1231,6 +1240,7 @@ export interface FileRouteTypes {
     | '/api/public/send-credentials'
     | '/api/public/send-results'
     | '/api/public/send-verification'
+    | '/api/public/signup'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1353,6 +1363,7 @@ export interface FileRouteTypes {
     | '/api/public/send-credentials'
     | '/api/public/send-results'
     | '/api/public/send-verification'
+    | '/api/public/signup'
   id:
     | '__root__'
     | '/'
@@ -1475,6 +1486,7 @@ export interface FileRouteTypes {
     | '/api/public/send-credentials'
     | '/api/public/send-results'
     | '/api/public/send-verification'
+    | '/api/public/signup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1566,6 +1578,7 @@ export interface RootRouteChildren {
   ApiPublicSendCredentialsRoute: typeof ApiPublicSendCredentialsRoute
   ApiPublicSendResultsRoute: typeof ApiPublicSendResultsRoute
   ApiPublicSendVerificationRoute: typeof ApiPublicSendVerificationRoute
+  ApiPublicSignupRoute: typeof ApiPublicSignupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2410,6 +2423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSendVerificationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/signup': {
+      id: '/api/public/signup'
+      path: '/api/public/signup'
+      fullPath: '/api/public/signup'
+      preLoaderRoute: typeof ApiPublicSignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -2574,6 +2594,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSendCredentialsRoute: ApiPublicSendCredentialsRoute,
   ApiPublicSendResultsRoute: ApiPublicSendResultsRoute,
   ApiPublicSendVerificationRoute: ApiPublicSendVerificationRoute,
+  ApiPublicSignupRoute: ApiPublicSignupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

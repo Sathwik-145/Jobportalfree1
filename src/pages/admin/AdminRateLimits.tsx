@@ -10,7 +10,7 @@ import { RATE_ACTIONS, formatWait, normalizeRateConfig, type RateConfig, type Ra
 import { useDirty } from "@/hooks/useDirty";
 import { UnsavedChangesPrompt } from "@/components/UnsavedChanges";
 
-type Overview = { config: RateConfig; entries: RateEntry[]; exempt: string[]; now: number };
+type Overview = { config: RateConfig; entries: RateEntry[]; exempt: string[]; now: number; serverKey?: boolean };
 const LABELS: Record<string, string> = { signup: "Creating accounts", login: "Signing in", verify_email: "Verification emails", supabase_limit: "Sign-in service limit" };
 const when = (t: number) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -38,18 +38,27 @@ export default function AdminRateLimits() {
   useEffect(() => { load(true); const t = setInterval(() => load(false), 15000); return () => clearInterval(t); }, [load]);
 
   const act = async (body: any, ok: string) => { setBusy(true); const j = await call(body); setBusy(false); if (j) { setData(j); toast.success(ok); } };
-  const save = async (): Promise<boolean> => {
-    setBusy(true); const snap = snapshot(); const j = await call({ op: "config", config }); setBusy(false);
-    if (!j) return false; setData(j); markSaved(snap); toast.success("Rate limits saved"); return true;
+  const save = async (quiet = false): Promise<boolean> => {
+    const snap = snapshot(); const j = await call({ op: "config", config: normalizeRateConfig(config) });
+    if (!j) return false; setData(j); markSaved(snap); if (!quiet) toast.success("Rate limits saved"); return true;
   };
+  // Everything saves by itself shortly after you stop changing it.
+  const [saving, setSaving] = useState<"idle" | "pending" | "saving" | "saved">("idle");
+  useEffect(() => {
+    if (!dirty) return;
+    setSaving("pending");
+    const t = setTimeout(async () => { setSaving("saving"); const ok = await save(true); setSaving(ok ? "saved" : "idle"); }, 900);
+    return () => clearTimeout(t);
+  }, [config]);
   const setRule = (id: string, patch: any) => setConfig(c => ({ ...c, rules: { ...c.rules, [id]: { ...(c.rules as any)[id], ...patch } } }));
   const now = data?.now || Date.now();
   const blocked = (data?.entries || []).filter(e => e.blockedUntil > now);
+  const hasServiceLimit = (data?.entries || []).some(e => e.action === "supabase_limit");
   const exempt = new Set((data?.exempt || []).map(x => x.toLowerCase()));
 
   return (
     <div className="max-w-5xl space-y-6" {...bind}>
-      <UnsavedChangesPrompt dirty={dirty} onSave={save} />
+      <UnsavedChangesPrompt dirty={dirty} onSave={() => save()} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold"><Gauge className="h-6 w-6 text-primary" /> Rate limits</h1>
@@ -74,7 +83,7 @@ export default function AdminRateLimits() {
               </div>
             </div>); })}
         </div>
-        <Button onClick={save} disabled={busy || !dirty}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Save limits</Button>
+        <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">{saving === "saving" || saving === "pending" ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving automatically…</> : <>All changes saved</>}</p>
       </CardContent></Card>
 
       <Card><CardContent className="space-y-4 p-5">
@@ -120,7 +129,12 @@ export default function AdminRateLimits() {
       </CardContent></Card>
 
       <div className="flex gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        <p>Sometimes the sign-in service (Supabase) shows its own “email rate limit exceeded”. That limit lives in your Supabase project, so it cannot be reset here. It is shown in the list above as “Sign-in service limit”, and you get an email. To remove the cause, open Supabase → Authentication → Rate Limits and raise it, or connect your own email sender there.</p></div>
+        <div className="space-y-2">
+          <p><b className="text-foreground">Sign-ups skip the sign-in service’s email limit: {data?.serverKey ? <span className="text-success">Yes</span> : <span className="text-destructive">No</span>}.</b>{" "}
+            {data?.serverKey ? "New accounts are created by the site itself, and the verification email goes out through your own email sender."
+              : "To turn this on, add SUPABASE_SERVICE_ROLE_KEY as a Secret in Cloudflare → Settings → Variables and Secrets, then redeploy. Until then new sign-ups use the sign-in service’s own email, which has its own small limit."}</p>
+          {hasServiceLimit && <p>The table above shows “Sign-in service limit”. That limit lives in your Supabase project (Authentication → Rate Limits), so it cannot be reset here. Press Reset on that row to clear it from this list.</p>}
+        </div></div>
     </div>
   );
 }

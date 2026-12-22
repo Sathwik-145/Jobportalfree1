@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { mailAdminDb } from "@/lib/mail-auth.server";
-import { adminOrServerDb } from "@/lib/credential-mailer.server";
+import { adminOrServerDb, hasServerKey } from "@/lib/credential-mailer.server";
 import { adminOverview, adminResetAll, adminResetEntry, adminResetPerson, adminSaveConfig, adminSetExempt } from "@/lib/rate-limit.server";
 
 /** Admin only: see who is limited, reset a person, exempt a person, change or switch off the limits. */
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/api/public/rate-limits")({
             case "config": await adminSaveConfig(db, body.config); break;
             default: return Response.json({ error: "Unknown operation" }, { status: 400 });
           }
-          return Response.json(await adminOverview(db));
+          return Response.json({ ...(await adminOverview(db)), serverKey: hasServerKey() });
         } catch (e: any) { return Response.json({ error: String(e?.message || e) }, { status: 500 }); }
       },
     },
