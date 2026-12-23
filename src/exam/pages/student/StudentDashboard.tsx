@@ -81,9 +81,12 @@ export default function StudentDashboard() {
     if (!user?.id) return;
     const load = () => fetchSlots().then(m => setSlots(m?.[user.id] || {})).catch(() => {});
     load();
-    const a = setInterval(load, 30000);
+    // Check often (and when the tab comes back) so an admin's "instant access" shows up within seconds.
+    const a = setInterval(load, 5000);
     const b = setInterval(() => setNow(Date.now()), 5000);
-    return () => { clearInterval(a); clearInterval(b); };
+    const onVis = () => { if (!document.hidden) load(); };
+    document.addEventListener('visibilitychange', onVis); window.addEventListener('focus', onVis);
+    return () => { clearInterval(a); clearInterval(b); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis); };
   }, [user?.id]);
   const slotWindow = (exam: Exam) => {
     return examAvailability(exam, now, slots[exam.id]);

@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { X, Ban, RotateCcw, Clock } from 'lucide-react';
 import { fetchSlots, saveKey } from '@/exam/lib/codexamSettings';
+import { instantStart, instantBuffer } from '@/exam/lib/instantAccess';
 import { Student, Exam } from '@/exam/types';
 import { useAuth } from '@/exam/contexts/ExamAuthContext';
 import { toast } from 'sonner';
@@ -27,7 +28,7 @@ export default function StudentTestsDialog({ student, onClose }: Props) {
     const all = await fetchSlots();
     const mine = { ...(all[student.id] || {}) };
     const cur = mine[examId] || { start: null, buffer: 0 };
-    const next = fromNow || !cur.start ? { start: new Date().toISOString(), buffer: minutes } : { ...cur, buffer: (Number(cur.buffer) || 0) + minutes };
+    const next = fromNow || !cur.start ? { start: instantStart(), buffer: instantBuffer(minutes) } : { ...cur, buffer: (Number(cur.buffer) || 0) + minutes };
     mine[examId] = next;
     await saveKey('student_exam_slots', { ...all, [student.id]: mine });
     setSlots(mine);
@@ -39,8 +40,8 @@ export default function StudentTestsDialog({ student, onClose }: Props) {
     const mine = { ...(all[student.id] || {}) };
     const ids = Object.keys(mine);
     if (!ids.length) { toast.error('No start windows to reopen'); return; }
-    const when = new Date().toISOString();
-    for (const id of ids) mine[id] = { start: when, buffer: 60 };
+    const when = instantStart();
+    for (const id of ids) mine[id] = { start: when, buffer: instantBuffer(60) };
     await saveKey('student_exam_slots', { ...all, [student.id]: mine });
     setSlots(mine);
     toast.success(`Reopened ${ids.length} test(s) for 1 hour`);

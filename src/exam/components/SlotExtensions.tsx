@@ -6,7 +6,7 @@ import { fetchSlots, saveKey } from '@/exam/lib/codexamSettings';
 import { toast } from 'sonner';
 import { fetchKey } from '@/exam/lib/codexamSettings';
 import { REQ_KEY } from '@/exam/components/RequestExtension';
-import { grantInstantAccess } from '@/exam/lib/instantAccess';
+import { grantInstantAccess, instantStart, instantBuffer } from '@/exam/lib/instantAccess';
 import { examAvailability } from '@/exam/lib/examAvailability';
 
 /** Lets the admin give more time to students whose personal start window has passed. */
@@ -26,7 +26,7 @@ export default function SlotExtensions({ students, exams }) {
       if (!exams.some(e => e.id === examId && e.status !== 'draft')) throw new Error('Select a published test');
       const ids = studentId === 'all' ? students.map(s => s.id) : [studentId];
       const latest = await fetchSlots();
-      const next = grantInstantAccess(latest, ids, examId, Number(reopenMin), new Date().toISOString());
+      const next = grantInstantAccess(latest, ids, examId, instantBuffer(Number(reopenMin)), instantStart());
       await saveKey('student_exam_slots', next); setSlots(next);
       toast.success(`Instant access granted to ${ids.length} student(s)`);
     } catch (e) { toast.error(e?.message || 'Could not grant access'); }
@@ -41,7 +41,7 @@ export default function SlotExtensions({ students, exams }) {
       const latest = await fetchSlots();
       const ids = Object.entries(latest || {}).filter(([, m]) => m && m[examId]).map(([sid]) => sid);
       if (!ids.length) throw new Error('No one has a personal start time for this test yet');
-      const next = grantInstantAccess(latest, ids, examId, Math.max(5, Number(reopenMin) || 30), new Date().toISOString());
+      const next = grantInstantAccess(latest, ids, examId, instantBuffer(Number(reopenMin) || 30), instantStart());
       await saveKey('student_exam_slots', next); setSlots(next);
       toast.success(`Reopened for ${ids.length} student(s)`);
     } catch (e) { toast.error(e?.message || 'Could not reopen'); }
@@ -54,8 +54,8 @@ export default function SlotExtensions({ students, exams }) {
     setGranting(true);
     try {
       const m = Math.max(5, Number(reopenMin) || 30);
-      const latest = await fetchSlots(); const next = { ...latest }; const when = new Date().toISOString();
-      for (const r of missed) next[r.sid] = { ...(next[r.sid] || {}), [r.eid]: { ...(next[r.sid]?.[r.eid] || {}), start: when, buffer: m } };
+      const latest = await fetchSlots(); const next = { ...latest }; const when = instantStart();
+      for (const r of missed) next[r.sid] = { ...(next[r.sid] || {}), [r.eid]: { ...(next[r.sid]?.[r.eid] || {}), start: when, buffer: instantBuffer(m) } };
       await saveKey('student_exam_slots', next); setSlots(next);
       toast.success(`Reopened ${missed.length} missed test(s) for ${m} min`);
     } catch (e) { toast.error(e?.message || 'Could not reopen'); }
@@ -91,7 +91,7 @@ export default function SlotExtensions({ students, exams }) {
   const extend = (r, mins) => write(r.sid, r.eid, { buffer: Number(r.slot?.buffer || 0) + mins }, `${r.name}: window extended by ${mins} min`);
   const reopen = r => {
     const m = Math.max(5, Number(reopenMin) || 30);
-    write(r.sid, r.eid, { start: new Date().toISOString(), buffer: m }, `${r.name} can start “${r.exam}” in the next ${m} min`);
+    write(r.sid, r.eid, { start: instantStart(), buffer: instantBuffer(m) }, `${r.name} can start “${r.exam}” in the next ${m} min`);
   };
   const fmt = t => t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
   const badge = { missed: 'bg-destructive/10 text-destructive', open: 'bg-primary/10 text-primary', upcoming: 'bg-muted text-muted-foreground' };
