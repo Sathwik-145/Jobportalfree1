@@ -18,7 +18,7 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [pending, setPending] = useState<{ email: string; password: string } | null>(null);
+  const [pending, setPending] = useState<{ email: string; password: string; sendFailed?: boolean } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -42,8 +42,9 @@ const Login = () => {
       const { data: prof } = await supabase.from("profiles").select("email_verified").eq("user_id", uid).maybeSingle();
       if (prof && prof.email_verified === false) {
         await supabase.auth.signOut();
-        await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }).catch(() => {});
-        setPending({ email, password });
+        const sent = await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }).catch(() => null);
+        const sendFailed = !sent || (!sent.ok && sent.status !== 429);
+        setPending({ email, password, sendFailed });
         setLoading(false);
         return;
       }
@@ -63,7 +64,7 @@ const Login = () => {
 
   return (
     <AuthShell title={pending ? "Verify your email" : "Welcome back"} subtitle={pending ? "Your email is not verified yet." : "Sign in to apply, track applications and get job alerts."}>
-        {pending ? <VerifyPending email={pending.email} password={pending.password} onBack={() => setPending(null)} /> : <div>
+        {pending ? <VerifyPending sendFailed={!!pending.sendFailed} email={pending.email} password={pending.password} onBack={() => setPending(null)} /> : <div>
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>

@@ -31,6 +31,11 @@ export const Route = createFileRoute("/api/public/signup")({
           user_metadata: { full_name: clip(body?.fullName, 120), phone: clip(body?.phone, 30), college: clip(body?.college, 160), degree: clip(body?.degree, 120) },
         });
         if (error) {
+          if (/already|registered|exists/i.test(error.message)) {
+            // Registered earlier but never clicked the link: take them to the waiting screen (a new link is sent) instead of a dead end.
+            const { data: prof } = await db.from("profiles").select("email_verified").ilike("email", email).maybeSingle();
+            if (prof && prof.email_verified === false) return Response.json({ mode: "pending" });
+          }
           if (/already|registered|exists/i.test(error.message)) return Response.json({ error: "This email is already registered. Try logging in instead." }, { status: 409 });
           console.error("admin createUser failed:", error.message);
           return Response.json({ mode: "client" }); // fall back to the normal sign-up

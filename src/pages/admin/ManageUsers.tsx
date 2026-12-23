@@ -9,7 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Search, Pencil, Trash2, MessageSquare, Download } from "lucide-react";
+import { Search, Pencil, Trash2, MessageSquare, Download, BadgeCheck, Send } from "lucide-react";
+import { mailRequestHeaders } from "@/exam/lib/mailRequest";
 import * as XLSX from "xlsx";
 
 interface UserRow {
@@ -20,6 +21,7 @@ interface UserRow {
   phone: string | null;
   location: string | null;
   created_at: string;
+  email_verified?: boolean | null;
 }
 
 const ManageUsers = () => {
@@ -34,18 +36,34 @@ const ManageUsers = () => {
   const [msgForm, setMsgForm] = useState({ title: "", message: "" });
   const [sending, setSending] = useState(false);
   const { toast } = useToast();
+  const [onlyPending, setOnlyPending] = useState(false);
+  const approve = async (u: UserRow) => {
+    const { error } = await supabase.from("profiles").update({ email_verified: true, verify_token: null }).eq("user_id", u.user_id);
+    if (error) { toast({ title: "Could not approve", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Approved", description: `${u.email} can now sign in.` });
+    fetchUsers();
+  };
+  const resendLink = async (u: UserRow) => {
+    try {
+      const r = await fetch("/api/public/send-verification", { method: "POST", headers: await mailRequestHeaders(), body: JSON.stringify({ email: u.email }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) toast({ title: "Link sent", description: `A new verification link went to ${u.email}.` });
+      else toast({ title: "Not sent", description: j?.error || "Could not send. You can approve this person directly.", variant: "destructive" });
+    } catch { toast({ title: "Not sent", description: "Network problem.", variant: "destructive" }); }
+  };
 
   useEffect(() => { fetchUsers(); }, []);
 
   const fetchUsers = async () => {
     const { data } = await supabase
       .from("profiles")
-      .select("user_id, full_name, email, college, phone, location, created_at")
+      .select("user_id, full_name, email, college, phone, location, created_at, email_verified")
       .order("created_at", { ascending: false });
     setUsers(data || []);
   };
 
-  const filtered = users.filter((u) => inRange(u.created_at, range)).filter((u) =>
+  const pendingCount = users.filter((u) => u.email_verified === false).length;
+  const filtered = users.filter((u) => inRange(u.created_at, range)).filter((u) => !onlyPending || u.email_verified === false).filter((u) =>
     !search || [u.full_name, u.email, u.college].some((f) => f?.toLowerCase().includes(search.toLowerCase()))
   );
 
@@ -138,6 +156,12 @@ const ManageUsers = () => {
           <Download className="w-4 h-4" /> Export Excel
         </Button>
       </div>
+      {pendingCount > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+          <span><b>{pendingCount}</b> {pendingCount === 1 ? "person has" : "people have"} not verified their email yet.</span>
+          <Button size="sm" variant="outline" className="ml-auto h-8" onClick={() => setOnlyPending(!onlyPending)}>{onlyPending ? "Show everyone" : "Show only pending"}</Button>
+        </div>
+      )}
       <div className="relative max-w-sm mb-4">
         <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
         <Input placeholder="Search users..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -151,12 +175,16 @@ const ManageUsers = () => {
           <Card key={u.user_id} className="rounded-2xl border-border/60 shadow-sm">
             <CardContent className="p-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium truncate">{u.full_name || "—"}</p>
+                <p className="font-medium truncate">{u.full_name || "—"} {u.email_verified === false && <span className="ml-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-bold text-warning">Pending verification</span>}</p>
                 <p className="text-sm text-muted-foreground truncate">{u.email || "—"}</p>
                 <p className="text-xs text-muted-foreground">{u.college || ""} • {new Date(u.created_at).toLocaleDateString()}</p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openMessage(u)} title="Send Notification">
+                {u.email_verified === false && (<>
+<Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => approve(u)} title="Approve now (skip email)"><BadgeCheck className="h-4 w-4" /></Button>
+<Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => resendLink(u)} title="Resend verification link"><Send className="h-4 w-4" /></Button>
+</>)}
+<Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openMessage(u)} title="Send Notification">
                   <MessageSquare className="h-4 w-4" />
                 </Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(u)}>
@@ -187,12 +215,16 @@ const ManageUsers = () => {
             {filtered.map((u) => (
               <tr key={u.user_id} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
                 <td className="p-3 font-medium">{u.full_name || "—"}</td>
-                <td className="p-3">{u.email || "—"}</td>
+                <td className="p-3">{u.email || "—"} {u.email_verified === false && <span className="ml-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-bold text-warning">Pending verification</span>}</td>
                 <td className="p-3">{u.college || "—"}</td>
                 <td className="p-3 text-sm text-muted-foreground">{new Date(u.created_at).toLocaleString()}</td>
                 <td className="p-3 text-right">
                   <div className="flex items-center justify-end gap-1">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openMessage(u)} title="Send Notification">
+                    {u.email_verified === false && (<>
+<Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => approve(u)} title="Approve now (skip email)"><BadgeCheck className="h-4 w-4" /></Button>
+<Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => resendLink(u)} title="Resend verification link"><Send className="h-4 w-4" /></Button>
+</>)}
+<Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={() => openMessage(u)} title="Send Notification">
                       <MessageSquare className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(u)}>

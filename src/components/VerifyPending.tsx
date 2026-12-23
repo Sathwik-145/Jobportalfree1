@@ -14,11 +14,12 @@ import { notifyAdmin } from "@/lib/notifyAdmin";
  * Shown after sign-up (or a sign-in with an unverified email). It waits for the email link to be clicked, on this device or any other,
  * and signs the person in automatically. The password stays in memory only; it is never saved.
  */
-export default function VerifyPending({ email, password, onBack }: { email: string; password: string; onBack: () => void }) {
+export default function VerifyPending({ email, password, onBack, sendFailed = false }: { email: string; password: string; onBack: () => void; sendFailed?: boolean }) {
   const navigate = useNavigate();
   const [lastSent, setLastSent] = useState(Date.now());
   const [now, setNow] = useState(Date.now());
   const [sending, setSending] = useState(false);
+  const [mailProblem, setMailProblem] = useState(sendFailed);
   const [signingIn, setSigningIn] = useState(false);
   const busy = useRef(false);
   const done = useRef(false);
@@ -56,9 +57,9 @@ export default function VerifyPending({ email, password, onBack }: { email: stri
     setSending(true);
     try {
       const r = await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
-      if (r.ok) { toast.success("A new link is on its way"); setLastSent(Date.now()); }
+      if (r.ok) { toast.success("A new link is on its way"); setLastSent(Date.now()); setMailProblem(false); }
       else if (r.status === 429) { const j = await r.json().catch(() => ({})); toast.error(`Too many emails requested. Try again in ${formatWait(Number(j?.retryAfterSec) || 60)}.`); setLastSent(Date.now()); }
-      else toast.error("Could not send the email. Try again in a minute.");
+      else { setMailProblem(true); toast.error("We could not send the email right now."); }
     } catch { toast.error("Could not send the email. Check your connection."); }
     setSending(false);
   };
@@ -74,6 +75,7 @@ export default function VerifyPending({ email, password, onBack }: { email: stri
         <p className="mt-2 text-sm text-muted-foreground">We sent a verification link to</p>
         <p className="mt-1 break-all font-semibold">{email}</p>
       </div>
+      {mailProblem && <p role="alert" className="mx-auto max-w-sm rounded-xl border border-warning/40 bg-warning/10 p-3 text-left text-sm">We could not send the email right now. The site admin has been told and can approve your account directly. You can also press “Resend email” below, then sign in once you are approved.</p>}
       <ol className="mx-auto max-w-xs space-y-2 text-left text-sm">
         {["Open the email from us", "Click the “Verify my email” link", "You're signed in automatically"].map((t, i) => (
           <li key={t} className="flex items-center gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>{t}</li>

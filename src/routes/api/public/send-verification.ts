@@ -4,6 +4,7 @@ import { mailAdminDb } from "@/lib/mail-auth.server";
 import { SYSTEM_TEMPLATES_KEY, resolveTemplate } from "@/lib/system-mail-templates";
 import { checkRate } from "@/lib/rate-limit.server";
 import { rateLimitMessage } from "@/lib/rate-limit";
+import { recordFeed } from "@/lib/admin-events";
 
 // Sends the "verify your email" link for a brand-new sign-up.
 // The token is only returned by the database when the server's private key matches.
@@ -12,11 +13,16 @@ export const Route = createFileRoute("/api/public/send-verification")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!process.env["BREVO_API_KEY"]) return Response.json({ error: "BREVO_API_KEY is not set on the server" }, { status: 500 });
         let body: any;
         try { body = await request.json(); } catch { return Response.json({ error: "Bad request" }, { status: 400 }); }
         const email = String(body?.email || "").trim().toLowerCase().slice(0, 255);
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return Response.json({ error: "Invalid email" }, { status: 400 });
+        if (!process.env["BREVO_API_KEY"]) {
+          // Tell the admin (in the Notifications list) why mail is not going out; the visitor only gets a generic code.
+          const { serverDb: sdb } = await import("@/lib/credential-mailer.server");
+          await recordFeed(sdb(), { event: "verify_mail_failed", who: email, email, details: "BREVO_API_KEY is not set in Cloudflare, so no emails can be sent. Approve this person in Admin > Users.", dedupe: `${email}:${Date.now()}` });
+          return Response.json({ error: "mail_failed", message: "BREVO_API_KEY is not set on the server" }, { status: 500 });
+        }
 
         // serverDb sends the website server header so the database hands out the token only to this server.
         const { serverDb } = await import("@/lib/credential-mailer.server");
@@ -29,7 +35,8 @@ export const Route = createFileRoute("/api/public/send-verification")({
         const { data: token, error: rpcError } = await db.rpc("pending_verify_token", { _email: email });
         if (rpcError) {
           console.error("pending_verify_token failed:", rpcError.message);
-          return Response.json({ error: isAdmin ? `Database error: ${rpcError.message}` : "Email could not be sent" }, { status: 500 });
+          await recordFeed(db, { event: "verify_mail_failed", who: email, email, details: `Database error: ${rpcError.message}. Run the latest database scripts in Supabase.`, dedupe: `${email}:${Date.now()}` });
+          return Response.json({ error: isAdmin ? `Database error: ${rpcError.message}` : "mail_failed" }, { status: 500 });
         }
         if (!token) {
           if (!isAdmin) return Response.json({ ok: true }); // don't reveal anything to the public
@@ -43,7 +50,8 @@ export const Route = createFileRoute("/api/public/send-verification")({
         if (!r.sent) {
           const reason = r.failed[0]?.error || "Brevo did not accept the email";
           console.error("Verify email failed:", reason);
-          return Response.json({ error: isAdmin ? reason : "Email could not be sent" }, { status: 502 });
+          await recordFeed(db, { event: "verify_mail_failed", who: email, email, details: `${reason}. Approve this person in Admin > Users, or fix the Brevo key / verified sender.`, dedupe: `${email}:${Date.now()}` });
+          return Response.json({ error: isAdmin ? reason : "mail_failed" }, { status: 502 });
         }
         return Response.json({ ok: true });
       },

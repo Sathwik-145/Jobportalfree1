@@ -10,6 +10,7 @@ export const ADMIN_EVENTS = {
   user_message: { title: 'sent a message to the admin', where: '/admin/messages' },
   admin_login: { title: 'signed in to the admin panel', where: '/admin/controls' },
   rate_limited: { title: 'hit a rate limit', where: '/admin/rate-limits' },
+  verify_mail_failed: { title: "couldn't be sent a verification email", where: '/admin/users' },
   reevaluation: { title: 'requested result reevaluation', where: '/exam-admin/reevaluations' },
 } as const;
 export type AdminEvent = keyof typeof ADMIN_EVENTS;

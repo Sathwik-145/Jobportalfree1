@@ -16,7 +16,7 @@ import { notifyAdmin } from '@/lib/notifyAdmin';
 const Register = () => {
   const [form, setForm] = useState({ email: "", password: "", fullName: "", phone: "", college: "", degree: "" });
   const [loading, setLoading] = useState(false);
-  const [pending, setPending] = useState<{ email: string; password: string } | null>(null);
+  const [pending, setPending] = useState<{ email: string; password: string; sendFailed?: boolean } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -37,6 +37,11 @@ const Register = () => {
       const j = await r.json().catch(() => ({}));
       if (r.status === 429) { toast({ title: "Too many attempts", description: j?.message || "Please wait a few minutes and try again.", variant: "destructive" }); setLoading(false); return; }
       if (!r.ok && j?.error) { toast({ title: "Registration failed", description: j.error, variant: "destructive" }); setLoading(false); return; }
+      if (j?.mode === "pending") {
+        const sent = await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.email }) }).catch(() => null);
+        setPending({ email: form.email, password: form.password, sendFailed: !sent || (!sent.ok && sent.status !== 429) });
+        setLoading(false); return;
+      }
       created = j?.mode === "created";
     } catch { /* fall back to the normal sign-up */ }
     const { data, error } = created
@@ -53,11 +58,16 @@ const Register = () => {
       notifyAdmin('user_registered');
       const { data: prof } = await supabase.from("profiles").select("email_verified").eq("user_id", data.user.id).maybeSingle();
       if (prof && prof.email_verified === false) {
-        await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.email }) }).catch(() => {});
+        const sent = await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.email }) }).catch(() => null);
+        const sendFailed = !sent || (!sent.ok && sent.status !== 429);
         await supabase.auth.signOut();
-        setPending({ email: form.email, password: form.password });
+        setPending({ email: form.email, password: form.password, sendFailed });
         setLoading(false);
         return;
+      }
+      if (!created && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        toast({ title: "Already registered", description: "This email already has an account. Log in; if it is not verified yet we will send a new link.", variant: "destructive" });
+        setLoading(false); return;
       }
       // Update profile with extra info
       await supabase.from("profiles").update({
@@ -74,7 +84,7 @@ const Register = () => {
 
   return (
     <AuthShell title={pending ? "Verify your email" : "Create your free account"} subtitle={pending ? "One quick step before you start." : "Takes a minute. No fees, ever."}>
-        {pending ? <VerifyPending email={pending.email} password={pending.password} onBack={() => setPending(null)} /> : <div>
+        {pending ? <VerifyPending sendFailed={!!pending.sendFailed} email={pending.email} password={pending.password} onBack={() => setPending(null)} /> : <div>
           <form onSubmit={handleRegister} className="space-y-4">
             <div className="space-y-2">
               <Label>Full Name *</Label>
