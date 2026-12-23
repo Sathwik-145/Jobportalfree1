@@ -13,6 +13,9 @@ import { supabase } from '@/lib/db-client';
 import NotificationBanner from '@/exam/components/NotificationBanner';
 import MediaProctor from '@/exam/components/MediaProctor';
 import { stopAll } from '@/exam/lib/mediaSession';
+import { loadDraft, saveDraft, initialCode, initialLanguage } from '@/exam/lib/codeDrafts';
+import { gradeCode, runTestCases, isRealCode } from '@/exam/lib/runCode';
+import { collectProgress, startHeartbeat } from '@/exam/lib/examProgress';
 
 export default function ExamPage() {
   const { questionId } = useParams<{ questionId: string }>();
@@ -27,8 +30,15 @@ export default function ExamPage() {
   const currentExam = exams.find(e => e.id === selectedExamId) || exams.find(e => e.status === 'active') || null;
   const isTimed = currentExam?.isTimed !== false;
 
-  const [language, setLanguage] = useState(question?.languages[0] || 'python');
-  const [code, setCode] = useState(LANGUAGE_TEMPLATES[language] || '');
+  // Reopen exactly where the student left off: their saved draft, else their last submission, else the starter code.
+  const draft0 = student && question ? loadDraft(student.id, question.id) : null;
+  const lastSub0 = student?.submissions?.find(sub => sub.questionId === question?.id);
+  const startLang = initialLanguage(draft0, lastSub0, question?.languages || []);
+  const [language, setLanguage] = useState(startLang);
+  const [code, setCode] = useState(() => initialCode(draft0, lastSub0, startLang, LANGUAGE_TEMPLATES[startLang] || ''));
+  const [savedAt, setSavedAt] = useState(0);
+  const latest = useRef({ code, language });
+  latest.current = { code, language };
   const [output, setOutput] = useState('');
   const [publicResults, setPublicResults] = useState<TestResultData[]>([]);
   const [privatePassedCount, setPrivatePassedCount] = useState<{ passed: number; total: number } | null>(null);
@@ -52,12 +62,34 @@ export default function ExamPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const hasStarted = useRef(false);
 
+  // Auto-save the code while typing, and again whenever the student leaves the page, hides the tab or closes it.
+  useEffect(() => {
+    if (!student || !question) return;
+    const t = setTimeout(() => { saveDraft(student.id, question.id, language, code); setSavedAt(Date.now()); }, 600);
+    return () => clearTimeout(t);
+  }, [code, language, student?.id, question?.id]);
+  useEffect(() => {
+    if (!student || !question) return;
+    const flush = () => saveDraft(student.id, question.id, latest.current.language, latest.current.code);
+    const onHide = () => { if (document.hidden) flush(); };
+    document.addEventListener('visibilitychange', onHide); window.addEventListener('beforeunload', flush);
+    return () => { flush(); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('beforeunload', flush); };
+  }, [student?.id, question?.id]);
+  // Live progress for the admin (also a server-side safety copy of the answers so far).
+  useEffect(() => {
+    if (!student || !currentExam || !question) return;
+    return startHeartbeat(() => {
+      saveDraft(student.id, question.id, latest.current.language, latest.current.code);
+      return collectProgress(student.id, currentExam, { section: 'coding', tabSwitches: student.tabSwitchCount });
+    });
+  }, [student?.id, currentExam?.id, question?.id]);
+
   // Timer - only if timed, persist to localStorage
   useEffect(() => {
     if (!isTimed) return;
     if (timeLeft <= 0) {
       localStorage.removeItem(`codexam_timer_${user?.id}`);
-      handleSubmit();
+      finishWhenTimeIsUp();
       return;
     }
     // Save current time to localStorage
@@ -141,50 +173,7 @@ export default function ExamPage() {
     return `${m}:${sec.toString().padStart(2, '0')}`;
   };
 
-  // Execute code against test cases using the browser-accessible Judge0 runner.
-  const executeTestCases = async (
-    testCases: typeof question.publicTestCases,
-    userCode: string
-  ): Promise<TestResultData[]> => {
-    const template = LANGUAGE_TEMPLATES[language] || '';
-    const codeStripped = userCode.trim();
-    const templateStripped = template.trim();
-
-    if (!codeStripped || codeStripped === templateStripped) {
-      return testCases.map(tc => ({
-        passed: false,
-        input: tc.input,
-        expected: tc.expectedOutput,
-        got: '(no output)',
-        error: 'No solution code written. Please write your solution before running tests.',
-      }));
-    }
-
-    try {
-      const response = await fetch('/api/public/execute-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: userCode, language, testCases }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !Array.isArray(data.results)) {
-        throw new Error(data.error || `Runner HTTP ${response.status}`);
-      }
-      return data.results.map((result: TestResultData) => ({
-        ...result,
-        got: result.got || '(no output)',
-      }));
-    } catch (e: any) {
-      const message = e?.message || 'Unable to reach code runner';
-      return testCases.map(tc => ({
-        passed: false,
-        input: tc.input,
-        expected: tc.expectedOutput,
-        got: '(no output)',
-        error: message,
-      }));
-    }
-  };
+  const executeTestCases = (testCases: any[], userCode: string) => runTestCases(testCases, userCode, language);
 
   const handleRun = async () => {
     setIsRunning(true);
@@ -201,53 +190,37 @@ export default function ExamPage() {
     }
   };
 
+  const storeSubmission = (submission: any) => setStudents(prev => prev.map(s => {
+    if (s.id !== student.id) return s;
+    const subs = (s.submissions || []).filter(sub => sub.questionId !== question.id);
+    return { ...s, submissions: [...subs, submission] };
+  }));
+
   const handleSubmit = async () => {
     setShowSubmitConfirm(false);
     setIsRunning(true);
     try {
-      const [pubResults, privResults] = await Promise.all([
-        executeTestCases(question.publicTestCases, code),
-        executeTestCases(question.privateTestCases, code),
-      ]);
-
-      setPublicResults(pubResults);
-
-      const passedPub = pubResults.filter(r => r.passed).length;
-      const passedPriv = privResults.filter(r => r.passed).length;
-      setPrivatePassedCount({ passed: passedPriv, total: privResults.length });
+      const submission = await gradeCode(question, language, code);
+      setPublicResults(submission.publicResults);
+      setPrivatePassedCount({ passed: submission.passedPrivate, total: submission.totalPrivate });
       setActiveTab('private');
-      const totalCases = pubResults.length + privResults.length;
-      const passedTotal = passedPub + passedPriv;
-      const maxMarks = question.maxMarks || 10;
-      const marks = totalCases > 0 ? Math.round((passedTotal / totalCases) * maxMarks) : 0;
-
-      const submission = {
-        questionId: question.id,
-        language,
-        code,
-        passedPublic: passedPub,
-        totalPublic: pubResults.length,
-        passedPrivate: passedPriv,
-        totalPrivate: privResults.length,
-        submittedAt: new Date().toISOString(),
-        publicResults: pubResults,
-        privateResults: privResults,
-        marks,
-        maxMarks,
-      };
-
-      setStudents(prev => prev.map(s => {
-        if (s.id !== student.id) return s;
-        const subs = (s.submissions || []).filter(sub => sub.questionId !== question.id);
-        return { ...s, submissions: [...subs, submission] };
-      }));
-
+      storeSubmission(submission);
+      saveDraft(student.id, question.id, language, code);
       toast.success('Solution submitted!');
     } catch (err) {
       toast.error('Failed to submit solution');
     } finally {
       setIsRunning(false);
     }
+  };
+
+  // Time is up: keep and grade what the student wrote here, then finish. The dashboard grades the other questions' saved code.
+  const finishWhenTimeIsUp = async () => {
+    try {
+      saveDraft(student.id, question.id, latest.current.language, latest.current.code);
+      if (isRealCode(latest.current.code, latest.current.language)) storeSubmission(await gradeCode(question, latest.current.language, latest.current.code));
+    } catch { /* the saved draft is still graded on the dashboard */ }
+    handleFinalSubmit();
   };
 
   const handleFinalSubmit = () => {
@@ -259,6 +232,7 @@ export default function ExamPage() {
   };
 
   const handleBackToQuestions = () => {
+    saveDraft(student.id, question.id, language, code);
     // Stay inside the coding section when returning to dashboard
     localStorage.setItem('codexam_section', 'coding');
     const goToQuestions = () => navigate('/exam-student');
@@ -273,8 +247,9 @@ export default function ExamPage() {
   };
 
   const handleLanguageChange = (lang: string) => {
+    saveDraft(student.id, question.id, language, code);
     setLanguage(lang);
-    setCode(LANGUAGE_TEMPLATES[lang] || '');
+    setCode(initialCode(loadDraft(student.id, question.id), undefined, lang, LANGUAGE_TEMPLATES[lang] || ''));
   };
 
 
@@ -373,6 +348,7 @@ export default function ExamPage() {
           }`}>{question.difficulty}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
+          <span className="hidden lg:inline text-[11px] text-muted-foreground" aria-live="polite">{savedAt ? 'Auto-saved' : ''}</span>
           <span className="hidden xl:inline text-xs text-muted-foreground">
             Tab switches: {student.tabSwitchCount}/{student.maxTabSwitches}
           </span>

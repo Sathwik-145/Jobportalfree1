@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { serverDb, getSetting, putSetting, sendGenericMails } from '@/lib/credential-mailer.server';
 import { SYSTEM_TEMPLATES_KEY, resolveTemplate } from '@/lib/system-mail-templates';
-import { ADMIN_EVENTS as EVENTS, adminEventEnabled } from '@/lib/admin-events';
+import { ADMIN_EVENTS as EVENTS, adminEventEnabled, recordFeed } from '@/lib/admin-events';
 import { databaseUrl, databaseKey } from "@/lib/database-target";
 
 // Tells the admin (jobportalfreeofficial@gmail.com + support email) when a visitor does something.
@@ -90,6 +90,7 @@ export const Route = createFileRoute('/api/public/notify-admin')({
         extra = `Test: ${ex?.title || input.examId}`;
       }
       if (!eventKey) return Response.json({ error: 'Saved event required' }, { status: 400 });
+      await recordFeed(db, { event: input.event, who: name || email || 'Someone', email, details: [extra, input.detail ? clean(input.detail, 500) : ''].filter(Boolean).join(' · '), dedupe: eventKey });
       if (!adminEventEnabled(prefs, input.event)) return Response.json({ sent: 0, reason: 'off' });
       const key = `admin_notify:${input.event}:${eventKey}`;
       const { error: claim } = await db.from('codexam_settings').insert({ key, value: { at: new Date().toISOString() }, updated_at: new Date().toISOString() });

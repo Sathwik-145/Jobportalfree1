@@ -4,7 +4,8 @@ import AdminLayout from '@/exam/components/AdminLayout';
 import { useAuth } from '@/exam/contexts/ExamAuthContext';
 import { Download, Eye, CheckCircle2, XCircle, Code2, FileText, ChevronDown, ChevronRight, ListChecks, PenLine, Type } from 'lucide-react';
 import { generatePdfReport } from '@/exam/lib/generatePdfReport';
-import { resultVars, reportPdfBase64, reportFileName } from '@/exam/lib/resultReport';
+import { resultVars, reportPdfBase64, reportFileName, summarize, missingCoding } from '@/exam/lib/resultReport';
+import { sortReports, SORT_LABELS, provisionalFromLive, liveState, type SortMode } from '@/exam/lib/reportList';
 import { fetchMCQSubmissions, fetchWritingSubmissions, fetchFIBSubmissions } from '@/exam/lib/supabase-helpers';
 import { fetchKey, saveKey } from '@/exam/lib/codexamSettings';
 import { DEFAULT_RESULT_TEMPLATE, RESULT_VARS } from '@/exam/lib/mailTemplates';
@@ -40,6 +41,8 @@ export default function StudentReports() {
   const [mailing, setMailing] = useState(false);
   const [examFilter, setExamFilter] = useState('');
   const [range, setRange] = useState<DateRange>({ from: '', to: '' });
+  const [sortMode, setSortMode] = useState<SortMode>('newest');
+  const [liveRows, setLiveRows] = useState<any[]>([]);
   const [attachPdf, setAttachPdf] = useState(true);
   const [pdfQA, setPdfQA] = useState(true);
   const [sendWhen, setSendWhen] = useState<'now' | '5' | '10' | '30' | 'custom'>('now');
@@ -84,6 +87,18 @@ export default function StudentReports() {
     const i = setInterval(load, 5000);
     return () => clearInterval(i);
   }, []);
+  // Students who started a test (even with nothing submitted yet), with the answers their browser has sent so far.
+  useEffect(() => {
+    let stop = false;
+    const loadLive = async () => {
+      try {
+        const r = await fetch('/api/public/exam-live', { method: 'POST', headers: await mailRequestHeaders(), body: JSON.stringify({ full: true }) });
+        const j = await r.json(); if (!stop && r.ok) setLiveRows(j.rows || []);
+      } catch { /* the list still works without live data */ }
+    };
+    loadLive(); const i = setInterval(loadLive, 15000);
+    return () => { stop = true; clearInterval(i); };
+  }, []);
 
   const getQuestion = (qId: string) => questions.find(q => q.id === qId);
   const getMCQ = (mId: string) => mcqs.find(m => m.id === mId);
@@ -98,10 +113,16 @@ export default function StudentReports() {
     mcqSubs: MCQSubmission[];
     writingSubs: WritingSubmission[];
     fibSubs: FIBSubmission[];
+    inProgress?: boolean;
+    startedAt?: string;
+    lastSeen?: string;
+    codeDrafts?: number;
   };
 
   const buckets = useMemo<Bucket[]>(() => {
     const out: Bucket[] = [];
+    const liveByKey = new Map(liveRows.map((l: any) => [`${l.studentId}__${l.examId}`, l]));
+    const seen = new Set<string>();
     for (const s of (students || [])) {
       for (const e of (exams || [])) {
         const examQuestionIds = Array.isArray(e.questionIds) ? e.questionIds : [];
@@ -109,30 +130,29 @@ export default function StudentReports() {
         const ms = mcqSubs.filter(x => x.studentId === s.id && x.examId === e.id);
         const ws = writingSubs.filter(x => x.studentId === s.id && x.examId === e.id);
         const fs = fibSubs.filter(x => x.studentId === s.id && x.examId === e.id);
-        if (cs.length + ms.length + ws.length + fs.length === 0) continue;
-        out.push(correctedReport({ student: s, exam: e, codingSubs: cs, mcqSubs: ms, writingSubs: ws, fibSubs: fs }, corrections));
+        const live = liveByKey.get(`${s.id}__${e.id}`);
+        if (cs.length + ms.length + ws.length + fs.length === 0) {
+          if (!live) continue;
+          // Started but nothing submitted yet: show what has been answered so far.
+          const p = provisionalFromLive(live, e, mcqs, writings, fibs);
+          seen.add(`${s.id}__${e.id}`);
+          out.push(correctedReport({ student: s, exam: e, codingSubs: [], ...p, inProgress: !live.finished, startedAt: live.startedAt, lastSeen: live.lastSeen, codeDrafts: Object.keys(live.code || {}).length }, corrections));
+          continue;
+        }
+        seen.add(`${s.id}__${e.id}`);
+        const stillGoing = live && !live.finished && liveState(live.lastSeen, false) !== 'offline';
+        out.push({ ...correctedReport({ student: s, exam: e, codingSubs: cs, mcqSubs: ms, writingSubs: ws, fibSubs: fs }, corrections), inProgress: !!stillGoing, startedAt: live?.startedAt, lastSeen: live?.lastSeen });
       }
     }
-    return out.sort((a, b) => a.student.name.localeCompare(b.student.name));
-  }, [students, exams, mcqSubs, writingSubs, fibSubs, corrections]);
+    return out;
+  }, [students, exams, mcqSubs, writingSubs, fibSubs, corrections, liveRows, mcqs, writings, fibs]);
 
-  const calcMarks = (b: Bucket) => {
-    const codingM = b.codingSubs.reduce((a, s) => a + (s.marks ?? 0), 0);
-    const codingX = b.codingSubs.reduce((a, s) => a + (s.maxMarks ?? 10), 0);
-    const mcqM = b.mcqSubs.reduce((a, s) => a + (s.marksAwarded || 0), 0);
-    const mcqX = b.mcqSubs.reduce((a, s) => a + (getMCQ(s.mcqId)?.marks ?? 1), 0);
-    const writeM = b.writingSubs.reduce((a, s) => a + (s.marksAwarded || 0), 0);
-    const writeX = b.writingSubs.reduce((a, s) => a + (s.maxMarks || 0), 0);
-    const fibM = b.fibSubs.reduce((a, s) => a + (s.marksAwarded || 0), 0);
-    const fibX = b.fibSubs.reduce((a, s) => a + (s.maxMarks || 0), 0);
-    const total = codingM + mcqM + writeM + fibM;
-    const max = codingX + mcqX + writeX + fibX;
-    return { codingM, codingX, mcqM, mcqX, writeM, writeX, fibM, fibX, total, max };
-  };
+  const calcMarks = (b: Bucket) => summarize(reportInput(b));
 
   const keyOf = (b) => `${b.student.id}__${b.exam.id}`;
-  const lastAt = (b) => [...b.codingSubs, ...b.mcqSubs, ...b.writingSubs, ...b.fibSubs].map((x: any) => x.submittedAt || x.submitted_at).filter(Boolean).sort().pop();
-  const shown = buckets.filter(b => (!examFilter || b.exam.id === examFilter) && inRange(lastAt(b), range));
+  const lastAt = (b) => [...b.codingSubs, ...b.mcqSubs, ...b.writingSubs, ...b.fibSubs].map((x: any) => x.submittedAt || x.submitted_at).concat([b.lastSeen]).filter(Boolean).sort().pop();
+  const pctOf = (b) => { const m = summarize(reportInput(b)); return m.max > 0 ? (m.total / m.max) * 100 : 0; };
+  const shown = sortReports(buckets.filter(b => (!examFilter || b.exam.id === examFilter) && inRange(lastAt(b), range)), sortMode, lastAt, pctOf, b => b.student.name || '');
   const reportInput = (b, includeQA = true) => ({ student: { ...b.student, submissions: b.codingSubs }, exam: b.exam, questions, mcqs, writings, fibs, codingSubs: b.codingSubs, mcqSubs: b.mcqSubs, writingSubs: b.writingSubs, fibSubs: b.fibSubs, includeQA, passPct });
   const varsFor = (b) => resultVars(reportInput(b));
   const fill = (t, v) => t.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => v[k] ?? '');
@@ -193,6 +213,9 @@ export default function StudentReports() {
             {exams.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
           </select>
           <DateRangeFilter value={range} onChange={setRange} />
+          <select value={sortMode} onChange={e => setSortMode(e.target.value as SortMode)} aria-label="Sort reports" className="h-10 min-w-0 rounded-lg border bg-background px-3 text-sm">
+            {(Object.keys(SORT_LABELS) as SortMode[]).map(k => <option key={k} value={k}>{SORT_LABELS[k]}</option>)}
+          </select>
           <label className="flex flex-wrap items-center gap-2 text-sm"><input type="checkbox" checked={shown.length > 0 && shown.every(b => picked.has(keyOf(b)))} onChange={e => setPicked(e.target.checked ? new Set(shown.map(keyOf)) : new Set())} /> Select all ({picked.size} selected)</label>
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             <button onClick={recheckFib} disabled={!picked.size || rechecking} className="h-9 px-3 rounded-lg border text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-40"><Type className="w-4 h-4" /> {rechecking ? 'Rechecking…' : 'AI recheck blanks'}</button>
@@ -207,6 +230,7 @@ export default function StudentReports() {
             const m = calcMarks(b);
             const pct = m.max > 0 ? ((m.total / m.max) * 100).toFixed(1) : '0';
             const totalQ = b.codingSubs.length + b.mcqSubs.length + b.writingSubs.length + b.fibSubs.length;
+            const notDone = missingCoding(reportInput(b));
             const sn = b.exam.sectionNames || { coding: 'Coding', mcq: 'MCQ', writing: 'Writing', fib: 'Fill in Blanks' };
             return (
               <div key={key} className="bg-card border rounded-2xl shadow-sm p-5">
@@ -221,11 +245,15 @@ export default function StudentReports() {
                         <h3 className="font-semibold text-sm">{b.student.name}</h3>
                         <span className="text-xs text-muted-foreground">·</span>
                         <span className="text-xs font-medium text-primary">{b.exam.title}</span>
+                        {b.inProgress && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-bold text-warning">Started · in progress</span>}
+                        {!b.inProgress && b.startedAt && b.lastSeen && !totalQ && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">Started · not submitted</span>}
                       </div>
                       <p className="text-xs text-muted-foreground break-all">{b.student.email}</p>
                       <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
                         <span>Total submissions: {totalQ}</span>
-                        {b.codingSubs.length > 0 && <span>{sn.coding}: {b.codingSubs.length}</span>}
+                        {(b.codingSubs.length > 0 || notDone.length > 0) && <span>{sn.coding}: {b.codingSubs.length}{notDone.length > 0 && <span className="text-destructive"> · {notDone.length} not submitted</span>}</span>}
+                        {!!b.codeDrafts && <span>{b.codeDrafts} code draft{b.codeDrafts === 1 ? '' : 's'} saved</span>}
+                        {lastAt(b) && <span>Last activity: {new Date(lastAt(b)).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>}
                         {b.mcqSubs.length > 0 && <span>{sn.mcq}: {b.mcqSubs.length}</span>}
                         {b.writingSubs.length > 0 && <span>{sn.writing}: {b.writingSubs.length}</span>}
                         {b.fibSubs.length > 0 && <span>{sn.fib}: {b.fibSubs.length}</span>}
@@ -321,12 +349,18 @@ export default function StudentReports() {
                       </div>
                     )}
 
-                    {b.codingSubs.length > 0 && (
+                    {(b.codingSubs.length > 0 || notDone.length > 0) && (
                       <div>
                         <h4 className="text-xs font-semibold text-muted-foreground uppercase mb-2 flex items-center gap-1.5">
                           <Code2 className="w-3.5 h-3.5" /> {sn.coding} ({m.codingM}/{m.codingX})
                         </h4>
                         <div className="space-y-2">
+                          {notDone.map(q => (
+                            <div key={`nd-${q.questionId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                              <span className="font-medium">{q.title}</span>
+                              <span className="text-xs text-destructive">Not submitted · 0/{q.maxMarks}</span>
+                            </div>
+                          ))}
                           {b.codingSubs.map(sub => {
                             const q = getQuestion(sub.questionId);
                             const subKey = `${key}-${sub.questionId}`;

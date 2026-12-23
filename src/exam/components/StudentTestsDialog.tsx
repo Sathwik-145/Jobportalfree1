@@ -33,6 +33,18 @@ export default function StudentTestsDialog({ student, onClose }: Props) {
     setSlots(mine);
     toast.success(fromNow ? `Reopened for ${minutes} minutes from now` : `Start window extended by ${minutes} minutes`);
   };
+  // Reopen every test this student has a personal window for, from now. Only this student's slots change.
+  const reopenAllMine = async () => {
+    const all = await fetchSlots();
+    const mine = { ...(all[student.id] || {}) };
+    const ids = Object.keys(mine);
+    if (!ids.length) { toast.error('No start windows to reopen'); return; }
+    const when = new Date().toISOString();
+    for (const id of ids) mine[id] = { start: when, buffer: 60 };
+    await saveKey('student_exam_slots', { ...all, [student.id]: mine });
+    setSlots(mine);
+    toast.success(`Reopened ${ids.length} test(s) for 1 hour`);
+  };
   const windowText = (sl: any) => {
     if (!sl?.start) return 'No start time';
     const start = new Date(sl.start).getTime();
@@ -96,6 +108,7 @@ export default function StudentTestsDialog({ student, onClose }: Props) {
           {Object.keys(slots).length > 0 && (
             <div className="mt-4 rounded-xl border bg-primary/5 p-3 space-y-2">
               <p className="text-sm font-semibold flex items-center gap-2"><Clock className="w-4 h-4 text-primary" /> Start windows — give more time</p>
+              <button onClick={reopenAllMine} className="h-8 px-3 rounded-lg border text-xs font-medium hover:bg-accent">Reopen all tests for 1 hour</button>
               {Object.entries(slots).map(([examId, sl]: any) => {
                 const ex = safeExams.find(x => x.id === examId);
                 const missed = windowText(sl).startsWith('Missed');

@@ -21,16 +21,26 @@ export interface ReportInput {
 
 const DEFAULT_SN = { coding: 'Coding', mcq: 'Multiple Choice', writing: 'Writing', fib: 'Fill in the Blanks' };
 
+/** Coding questions in the test that the student never submitted. They count as 0 marks out of their full marks. */
+export function missingCoding(r: ReportInput): { questionId: string; title: string; maxMarks: number }[] {
+  const ids = r.exam?.questionIds;
+  if (!Array.isArray(ids) || !ids.length) return [];
+  const done = new Set((r.codingSubs || []).map(s => s.questionId));
+  const byId = new Map((r.questions || []).map(q => [q.id, q]));
+  return ids.filter(id => !done.has(id)).map(id => ({ questionId: id, title: byId.get(id)?.title || id, maxMarks: byId.get(id)?.maxMarks || 10 }));
+}
+
 export function summarize(r: ReportInput) {
   const mcqById = new Map((r.mcqs || []).map(m => [m.id, m]));
   const cs = r.codingSubs || [], ms = r.mcqSubs || [], ws = r.writingSubs || [], fs = r.fibSubs || [];
-  const codingM = cs.reduce((a, s) => a + (s.marks ?? 0), 0), codingX = cs.reduce((a, s) => a + (s.maxMarks ?? 10), 0);
+  const missing = missingCoding(r);
+  const codingM = cs.reduce((a, s) => a + (s.marks ?? 0), 0), codingX = cs.reduce((a, s) => a + (s.maxMarks ?? 10), 0) + missing.reduce((a, q) => a + q.maxMarks, 0);
   const mcqM = ms.reduce((a, s) => a + (s.marksAwarded || 0), 0), mcqX = ms.reduce((a, s) => a + (mcqById.get(s.mcqId)?.marks ?? 1), 0);
   const writeM = ws.reduce((a, s) => a + (s.marksAwarded || 0), 0), writeX = ws.reduce((a, s) => a + (s.maxMarks || 0), 0);
   const fibM = fs.reduce((a, s) => a + (s.marksAwarded || 0), 0), fibX = fs.reduce((a, s) => a + (s.maxMarks || 0), 0);
   const total = codingM + mcqM + writeM + fibM, max = codingX + mcqX + writeX + fibX;
   const pct = max > 0 ? (total / max) * 100 : 0;
-  return { codingM, codingX, mcqM, mcqX, writeM, writeX, fibM, fibX, total, max, pct };
+  return { codingM, codingX, codingMissing: missing.length, mcqM, mcqX, writeM, writeX, fibM, fibX, total, max, pct };
 }
 
 export function improvementsFor(r: ReportInput): string[] {
@@ -50,6 +60,7 @@ export function improvementsFor(r: ReportInput): string[] {
     const short = (r.writingSubs || []).filter(w => { const q = (r.writings || []).find(x => x.id === w.writingId); return q && w.wordCount < (q.minWords || 0); }).length;
     tips.push(`${sn.writing}: structure answers with an introduction, clear points and a conclusion${short ? `; ${short} answer(s) were below the minimum word count` : ''}.`);
   }
+  if (s.codingMissing) tips.push(`${sn.coding}: ${s.codingMissing} coding question(s) were not submitted — attempt every question; partial solutions still earn marks for the test cases they pass.`);
   if ((r.codingSubs || []).length && rate(s.codingM, s.codingX) < 0.8) {
     const failedPriv = (r.codingSubs || []).some(c => c.passedPrivate < c.totalPrivate);
     tips.push(`${sn.coding}: test edge cases (empty input, large numbers, duplicates)${failedPriv ? ' — some hidden test cases failed' : ''}, and dry-run your logic before submitting.`);
@@ -64,7 +75,7 @@ export function resultVars(r: ReportInput) {
   const sn = { ...DEFAULT_SN, ...(r.exam?.sectionNames || {}) };
   const lines: string[] = [];
   if ((r.mcqSubs || []).length) lines.push(`• ${sn.mcq}: ${m.mcqM}/${m.mcqX}`);
-  if ((r.codingSubs || []).length) lines.push(`• ${sn.coding}: ${m.codingM}/${m.codingX}`);
+  if ((r.codingSubs || []).length || m.codingMissing) lines.push(`• ${sn.coding}: ${m.codingM}/${m.codingX}${m.codingMissing ? ` (${m.codingMissing} not submitted)` : ''}`);
   if ((r.writingSubs || []).length) lines.push(`• ${sn.writing}: ${m.writeM}/${m.writeX}`);
   if ((r.fibSubs || []).length) lines.push(`• ${sn.fib}: ${m.fibM}/${m.fibX}`);
   const passPct = r.passPct ?? 40;
@@ -139,7 +150,7 @@ export async function buildReportPdf(r: ReportInput) {
   }
   const sections = [
     (r.mcqSubs || []).length && [sn.mcq, s.mcqM, s.mcqX], (r.fibSubs || []).length && [sn.fib, s.fibM, s.fibX],
-    (r.writingSubs || []).length && [sn.writing, s.writeM, s.writeX], (r.codingSubs || []).length && [sn.coding, s.codingM, s.codingX],
+    (r.writingSubs || []).length && [sn.writing, s.writeM, s.writeX], ((r.codingSubs || []).length || s.codingMissing) && [sn.coding, s.codingM, s.codingX],
     [ 'Tab switches', r.student?.tabSwitchCount || 0, null ],
   ].filter(Boolean) as any[];
   const cw = CW / sections.length;
@@ -195,7 +206,7 @@ export async function buildReportPdf(r: ReportInput) {
   }
   // Coding
   const qById = new Map((r.questions || []).map(q => [q.id, q]));
-  if ((r.codingSubs || []).length) {
+  if ((r.codingSubs || []).length || s.codingMissing) {
     heading(`${sn.coding} (${s.codingM}/${s.codingX})`);
     r.codingSubs.forEach((sub, i) => {
       const q = qById.get(sub.questionId);
@@ -209,6 +220,11 @@ export async function buildReportPdf(r: ReportInput) {
       (sub.publicResults || []).slice(0, 6).forEach((t, k) => {
         para(`Case ${k + 1}: ${t.passed ? 'PASSED' : 'FAILED'} · input: ${String(t.input).replace(/\n/g, ' ').slice(0, 60)} · expected: ${String(t.expected).replace(/\n/g, ' ').slice(0, 50)} · got: ${String(t.got).replace(/\n/g, ' ').slice(0, 50)}`, { size: 7, color: t.passed ? C.green : C.red, indent: 5, max: 3 });
       });
+      y += 3;
+    });
+    missingCoding(r).forEach((q, i) => {
+      qHead(`Q${(r.codingSubs || []).length + i + 1}`, q.title, 0, q.maxMarks, false);
+      para('Not submitted — no solution was handed in for this question.', { size: 8, color: C.amber, indent: 3 });
       y += 3;
     });
   }

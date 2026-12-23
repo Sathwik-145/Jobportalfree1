@@ -6,6 +6,8 @@ import AdminLayout from '@/exam/components/AdminLayout';
 import { useAuth } from '@/exam/contexts/ExamAuthContext';
 import { Bell, Send, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { mailRequestHeaders } from '@/exam/lib/mailRequest';
+import { ADMIN_EVENTS } from '@/lib/admin-events';
 import {
   AdminNotification, createNotification, fetchNotifications, deleteNotification,
 } from '@/exam/lib/supabase-helpers';
@@ -18,6 +20,51 @@ const DURATIONS = [
   { label: '5 minutes', value: 300 },
   { label: 'Permanent', value: 0 },
 ];
+
+
+/** Every admin alert (tests started or submitted, sign-ups, messages, rate limits…) in one list, even those whose mail is switched off. */
+function AlertFeed() {
+  const [rows, setRows] = useState<any[]>([]);
+  const [kind, setKind] = useState('');
+  const [err, setErr] = useState('');
+  const load = async () => {
+    try {
+      const r = await fetch('/api/public/admin-feed', { method: 'POST', headers: await mailRequestHeaders(), body: '{}' });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Could not load alerts');
+      setRows(j.rows || []); setErr('');
+    } catch (e: any) { setErr(e?.message || 'Could not load alerts'); }
+  };
+  useEffect(() => { load(); const i = setInterval(load, 10000); return () => clearInterval(i); }, []);
+  const clear = async () => {
+    if (!window.confirm('Clear all alerts from this list?')) return;
+    try { await fetch('/api/public/admin-feed', { method: 'POST', headers: await mailRequestHeaders(), body: JSON.stringify({ clear: true }) }); setRows([]); toast.success('Alerts cleared'); }
+    catch { toast.error('Could not clear'); }
+  };
+  const shown = rows.filter(r => !kind || r.event === kind);
+  return (
+    <div className="mb-8">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">Admin alerts</h2>
+        <select value={kind} onChange={e => setKind(e.target.value)} aria-label="Filter alerts" className="ml-auto h-9 rounded-lg border bg-background px-2 text-sm">
+          <option value="">All alerts</option>
+          {Object.entries(ADMIN_EVENTS).map(([k, v]: any) => <option key={k} value={k}>{v.title}</option>)}
+        </select>
+        {rows.length > 0 && <button onClick={clear} className="h-9 rounded-lg border px-3 text-xs font-medium hover:bg-destructive/10 text-destructive">Clear</button>}
+      </div>
+      {err && <p className="mb-2 text-xs text-destructive">{err}</p>}
+      <div className="max-h-96 space-y-2 overflow-auto">
+        {shown.length === 0 ? <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">No alerts yet. New sign-ups, started and submitted tests, messages and more will appear here.</p>
+          : shown.map(r => (
+            <a key={r.id} href={r.where} className="block rounded-2xl border bg-card p-3 text-sm hover:bg-muted/40">
+              <p><span className="font-semibold">{r.who}</span> {r.title}</p>
+              {(r.email || r.details) && <p className="mt-0.5 break-words text-xs text-muted-foreground">{[r.email, r.details].filter(Boolean).join(' · ')}</p>}
+              <p className="mt-1 text-[11px] text-muted-foreground">{new Date(r.at).toLocaleString()}</p>
+            </a>
+          ))}
+      </div>
+    </div>
+  );
+}
 
 export default function Notifications() {
   const { students = [] } = useAuth();
@@ -58,7 +105,9 @@ export default function Notifications() {
       <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto min-w-0">
         <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary-foreground/80"><span className="inline-flex size-8 items-center justify-center rounded-2xl bg-primary-foreground/15"><PanelsTopLeft className="size-4" /></span> Administration</div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2"><Bell className="w-6 h-6 text-primary" /> Live Notifications</h1>
-        <p className="text-muted-foreground text-sm mb-6">Broadcast live messages to students during exams</p>
+        <p className="text-muted-foreground text-sm mb-6">Admin alerts, plus live messages to students during exams</p>
+
+        <AlertFeed />
 
         <ExtensionSettingsCard />
 

@@ -32,6 +32,35 @@ export default function SlotExtensions({ students, exams }) {
     } catch (e) { toast.error(e?.message || 'Could not grant access'); }
     finally { setGranting(false); }
   };
+  // Reopens every student who already has a personal window for the chosen test (missed, open or upcoming), from now.
+  const reopenEveryone = async () => {
+    if (!examId) { toast.error('Select a test first'); return; }
+    if (!window.confirm('Reopen this test for everyone who has a personal start time? They get a fresh window starting now.')) return;
+    setGranting(true);
+    try {
+      const latest = await fetchSlots();
+      const ids = Object.entries(latest || {}).filter(([, m]) => m && m[examId]).map(([sid]) => sid);
+      if (!ids.length) throw new Error('No one has a personal start time for this test yet');
+      const next = grantInstantAccess(latest, ids, examId, Math.max(5, Number(reopenMin) || 30), new Date().toISOString());
+      await saveKey('student_exam_slots', next); setSlots(next);
+      toast.success(`Reopened for ${ids.length} student(s)`);
+    } catch (e) { toast.error(e?.message || 'Could not reopen'); }
+    finally { setGranting(false); }
+  };
+  const reopenAllMissed = async () => {
+    const missed = rows.filter(r => r.state === 'missed');
+    if (!missed.length) { toast.error('No one has missed their window'); return; }
+    if (!window.confirm(`Reopen ${missed.length} missed test(s) from now?`)) return;
+    setGranting(true);
+    try {
+      const m = Math.max(5, Number(reopenMin) || 30);
+      const latest = await fetchSlots(); const next = { ...latest }; const when = new Date().toISOString();
+      for (const r of missed) next[r.sid] = { ...(next[r.sid] || {}), [r.eid]: { ...(next[r.sid]?.[r.eid] || {}), start: when, buffer: m } };
+      await saveKey('student_exam_slots', next); setSlots(next);
+      toast.success(`Reopened ${missed.length} missed test(s) for ${m} min`);
+    } catch (e) { toast.error(e?.message || 'Could not reopen'); }
+    finally { setGranting(false); }
+  };
   useEffect(() => { fetchKey(REQ_KEY, []).then(r => setReqs(Array.isArray(r) ? r : [])); }, []);
   const resolve = async (sid, eid) => { const latest = await fetchKey(REQ_KEY, []); const next = latest.map(r => r.sid === sid && r.eid === eid ? { ...r, status: 'done' } : r); try { await saveKey(REQ_KEY, next); setReqs(next); window.dispatchEvent(new Event('extension-requests-changed')); } catch { toast.error('Could not resolve request'); } };
   useEffect(() => { fetchSlots().then(setSlots); const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
@@ -78,6 +107,7 @@ export default function SlotExtensions({ students, exams }) {
         </div>
         <label className="flex items-center gap-3 text-sm">Start buffer (minutes)<input aria-label="Instant access buffer" type="number" min={5} max={1440} value={reopenMin} onChange={e => setReopenMin(Number(e.target.value))} className="h-10 w-24 rounded-md border bg-background px-3" /></label>
         <Button onClick={grant} disabled={granting || !examId || !students.length}><RotateCcw className="mr-2 h-4 w-4" />{granting ? 'Granting…' : 'Grant instant access'}</Button>
+        <Button variant="outline" className="ml-2" onClick={reopenEveryone} disabled={granting || !examId}><RotateCcw className="mr-2 h-4 w-4" />Reopen for everyone</Button>
       </section>
       {pending.length > 0 && <div className="mb-3 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm"><p className="font-semibold text-primary">{pending.length} extension request{pending.length > 1 ? 's' : ''}</p>
         <ul className="mt-1 space-y-1">{pending.map(r => <li key={r.sid + r.eid} className="flex flex-wrap items-center gap-2"><span className="font-medium">{r.name || r.sid}</span><span className="text-muted-foreground">· {r.exam}{r.reason ? ` — “${r.reason}”` : ''}</span><button className="ml-auto text-xs text-muted-foreground underline" onClick={() => resolve(r.sid, r.eid)}>Dismiss</button></li>)}</ul></div>}
@@ -89,6 +119,7 @@ export default function SlotExtensions({ students, exams }) {
         <span className="text-xs text-muted-foreground">Reopen for</span>
         <input type="number" min={5} value={reopenMin} onChange={e => setReopenMin(Number(e.target.value))} className="w-20 h-9 px-2 rounded-lg border bg-background text-sm" aria-label="Reopen minutes" />
         <span className="text-xs text-muted-foreground">min</span>
+        <Button size="sm" variant="outline" className="h-9 gap-1 text-xs" onClick={reopenAllMissed} disabled={granting}><RotateCcw className="w-3 h-3" /> Reopen all missed</Button>
       </div>
       <div className="max-h-80 overflow-auto rounded-xl border divide-y">
         {rows.map(r => (

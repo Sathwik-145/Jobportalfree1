@@ -107,10 +107,13 @@ import { Route as JobsIndexRouteImport } from './routes/jobs.index'
 import { Route as JobsIdRouteImport } from './routes/jobs.$id'
 import { Route as AdminEditJobIdRouteImport } from './routes/admin.edit-job.$id'
 import { Route as ApiPublicAdminApprovalRouteImport } from './routes/api/public/admin-approval'
+import { Route as ApiPublicAdminFeedRouteImport } from './routes/api/public/admin-feed'
 import { Route as ApiPublicApproveRegistrationsRouteImport } from './routes/api/public/approve-registrations'
 import { Route as ApiPublicAutoApproveBookingsRouteImport } from './routes/api/public/auto-approve-bookings'
 import { Route as ApiPublicChatRouteImport } from './routes/api/public/chat'
 import { Route as ApiPublicCorrectResultRouteImport } from './routes/api/public/correct-result'
+import { Route as ApiPublicExamHeartbeatRouteImport } from './routes/api/public/exam-heartbeat'
+import { Route as ApiPublicExamLiveRouteImport } from './routes/api/public/exam-live'
 import { Route as ApiPublicExecuteCodeRouteImport } from './routes/api/public/execute-code'
 import { Route as ApiPublicExtensionRequestMailRouteImport } from './routes/api/public/extension-request-mail'
 import { Route as ApiPublicFindJobsRouteImport } from './routes/api/public/find-jobs'
@@ -624,6 +627,11 @@ const ApiPublicAdminApprovalRoute = ApiPublicAdminApprovalRouteImport.update({
   path: '/api/public/admin-approval',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAdminFeedRoute = ApiPublicAdminFeedRouteImport.update({
+  id: '/api/public/admin-feed',
+  path: '/api/public/admin-feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicApproveRegistrationsRoute =
   ApiPublicApproveRegistrationsRouteImport.update({
     id: '/api/public/approve-registrations',
@@ -644,6 +652,16 @@ const ApiPublicChatRoute = ApiPublicChatRouteImport.update({
 const ApiPublicCorrectResultRoute = ApiPublicCorrectResultRouteImport.update({
   id: '/api/public/correct-result',
   path: '/api/public/correct-result',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicExamHeartbeatRoute = ApiPublicExamHeartbeatRouteImport.update({
+  id: '/api/public/exam-heartbeat',
+  path: '/api/public/exam-heartbeat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicExamLiveRoute = ApiPublicExamLiveRouteImport.update({
+  id: '/api/public/exam-live',
+  path: '/api/public/exam-live',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicExecuteCodeRoute = ApiPublicExecuteCodeRouteImport.update({
@@ -846,10 +864,13 @@ export interface FileRoutesByFullPath {
   '/jobs/': typeof JobsIndexRoute
   '/admin/edit-job/$id': typeof AdminEditJobIdRoute
   '/api/public/admin-approval': typeof ApiPublicAdminApprovalRoute
+  '/api/public/admin-feed': typeof ApiPublicAdminFeedRoute
   '/api/public/approve-registrations': typeof ApiPublicApproveRegistrationsRoute
   '/api/public/auto-approve-bookings': typeof ApiPublicAutoApproveBookingsRoute
   '/api/public/chat': typeof ApiPublicChatRoute
   '/api/public/correct-result': typeof ApiPublicCorrectResultRoute
+  '/api/public/exam-heartbeat': typeof ApiPublicExamHeartbeatRoute
+  '/api/public/exam-live': typeof ApiPublicExamLiveRoute
   '/api/public/execute-code': typeof ApiPublicExecuteCodeRoute
   '/api/public/extension-request-mail': typeof ApiPublicExtensionRequestMailRoute
   '/api/public/find-jobs': typeof ApiPublicFindJobsRoute
@@ -969,10 +990,13 @@ export interface FileRoutesByTo {
   '/jobs': typeof JobsIndexRoute
   '/admin/edit-job/$id': typeof AdminEditJobIdRoute
   '/api/public/admin-approval': typeof ApiPublicAdminApprovalRoute
+  '/api/public/admin-feed': typeof ApiPublicAdminFeedRoute
   '/api/public/approve-registrations': typeof ApiPublicApproveRegistrationsRoute
   '/api/public/auto-approve-bookings': typeof ApiPublicAutoApproveBookingsRoute
   '/api/public/chat': typeof ApiPublicChatRoute
   '/api/public/correct-result': typeof ApiPublicCorrectResultRoute
+  '/api/public/exam-heartbeat': typeof ApiPublicExamHeartbeatRoute
+  '/api/public/exam-live': typeof ApiPublicExamLiveRoute
   '/api/public/execute-code': typeof ApiPublicExecuteCodeRoute
   '/api/public/extension-request-mail': typeof ApiPublicExtensionRequestMailRoute
   '/api/public/find-jobs': typeof ApiPublicFindJobsRoute
@@ -1093,10 +1117,13 @@ export interface FileRoutesById {
   '/jobs/': typeof JobsIndexRoute
   '/admin/edit-job/$id': typeof AdminEditJobIdRoute
   '/api/public/admin-approval': typeof ApiPublicAdminApprovalRoute
+  '/api/public/admin-feed': typeof ApiPublicAdminFeedRoute
   '/api/public/approve-registrations': typeof ApiPublicApproveRegistrationsRoute
   '/api/public/auto-approve-bookings': typeof ApiPublicAutoApproveBookingsRoute
   '/api/public/chat': typeof ApiPublicChatRoute
   '/api/public/correct-result': typeof ApiPublicCorrectResultRoute
+  '/api/public/exam-heartbeat': typeof ApiPublicExamHeartbeatRoute
+  '/api/public/exam-live': typeof ApiPublicExamLiveRoute
   '/api/public/execute-code': typeof ApiPublicExecuteCodeRoute
   '/api/public/extension-request-mail': typeof ApiPublicExtensionRequestMailRoute
   '/api/public/find-jobs': typeof ApiPublicFindJobsRoute
@@ -1218,10 +1245,13 @@ export interface FileRouteTypes {
     | '/jobs/'
     | '/admin/edit-job/$id'
     | '/api/public/admin-approval'
+    | '/api/public/admin-feed'
     | '/api/public/approve-registrations'
     | '/api/public/auto-approve-bookings'
     | '/api/public/chat'
     | '/api/public/correct-result'
+    | '/api/public/exam-heartbeat'
+    | '/api/public/exam-live'
     | '/api/public/execute-code'
     | '/api/public/extension-request-mail'
     | '/api/public/find-jobs'
@@ -1341,10 +1371,13 @@ export interface FileRouteTypes {
     | '/jobs'
     | '/admin/edit-job/$id'
     | '/api/public/admin-approval'
+    | '/api/public/admin-feed'
     | '/api/public/approve-registrations'
     | '/api/public/auto-approve-bookings'
     | '/api/public/chat'
     | '/api/public/correct-result'
+    | '/api/public/exam-heartbeat'
+    | '/api/public/exam-live'
     | '/api/public/execute-code'
     | '/api/public/extension-request-mail'
     | '/api/public/find-jobs'
@@ -1464,10 +1497,13 @@ export interface FileRouteTypes {
     | '/jobs/'
     | '/admin/edit-job/$id'
     | '/api/public/admin-approval'
+    | '/api/public/admin-feed'
     | '/api/public/approve-registrations'
     | '/api/public/auto-approve-bookings'
     | '/api/public/chat'
     | '/api/public/correct-result'
+    | '/api/public/exam-heartbeat'
+    | '/api/public/exam-live'
     | '/api/public/execute-code'
     | '/api/public/extension-request-mail'
     | '/api/public/find-jobs'
@@ -1556,10 +1592,13 @@ export interface RootRouteChildren {
   ExamStudentIndexRoute: typeof ExamStudentIndexRoute
   JobsIndexRoute: typeof JobsIndexRoute
   ApiPublicAdminApprovalRoute: typeof ApiPublicAdminApprovalRoute
+  ApiPublicAdminFeedRoute: typeof ApiPublicAdminFeedRoute
   ApiPublicApproveRegistrationsRoute: typeof ApiPublicApproveRegistrationsRoute
   ApiPublicAutoApproveBookingsRoute: typeof ApiPublicAutoApproveBookingsRoute
   ApiPublicChatRoute: typeof ApiPublicChatRoute
   ApiPublicCorrectResultRoute: typeof ApiPublicCorrectResultRoute
+  ApiPublicExamHeartbeatRoute: typeof ApiPublicExamHeartbeatRoute
+  ApiPublicExamLiveRoute: typeof ApiPublicExamLiveRoute
   ApiPublicExecuteCodeRoute: typeof ApiPublicExecuteCodeRoute
   ApiPublicExtensionRequestMailRoute: typeof ApiPublicExtensionRequestMailRoute
   ApiPublicFindJobsRoute: typeof ApiPublicFindJobsRoute
@@ -2269,6 +2308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAdminApprovalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/admin-feed': {
+      id: '/api/public/admin-feed'
+      path: '/api/public/admin-feed'
+      fullPath: '/api/public/admin-feed'
+      preLoaderRoute: typeof ApiPublicAdminFeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/approve-registrations': {
       id: '/api/public/approve-registrations'
       path: '/api/public/approve-registrations'
@@ -2295,6 +2341,20 @@ declare module '@tanstack/react-router' {
       path: '/api/public/correct-result'
       fullPath: '/api/public/correct-result'
       preLoaderRoute: typeof ApiPublicCorrectResultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/exam-heartbeat': {
+      id: '/api/public/exam-heartbeat'
+      path: '/api/public/exam-heartbeat'
+      fullPath: '/api/public/exam-heartbeat'
+      preLoaderRoute: typeof ApiPublicExamHeartbeatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/exam-live': {
+      id: '/api/public/exam-live'
+      path: '/api/public/exam-live'
+      fullPath: '/api/public/exam-live'
+      preLoaderRoute: typeof ApiPublicExamLiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/execute-code': {
@@ -2572,10 +2632,13 @@ const rootRouteChildren: RootRouteChildren = {
   ExamStudentIndexRoute: ExamStudentIndexRoute,
   JobsIndexRoute: JobsIndexRoute,
   ApiPublicAdminApprovalRoute: ApiPublicAdminApprovalRoute,
+  ApiPublicAdminFeedRoute: ApiPublicAdminFeedRoute,
   ApiPublicApproveRegistrationsRoute: ApiPublicApproveRegistrationsRoute,
   ApiPublicAutoApproveBookingsRoute: ApiPublicAutoApproveBookingsRoute,
   ApiPublicChatRoute: ApiPublicChatRoute,
   ApiPublicCorrectResultRoute: ApiPublicCorrectResultRoute,
+  ApiPublicExamHeartbeatRoute: ApiPublicExamHeartbeatRoute,
+  ApiPublicExamLiveRoute: ApiPublicExamLiveRoute,
   ApiPublicExecuteCodeRoute: ApiPublicExecuteCodeRoute,
   ApiPublicExtensionRequestMailRoute: ApiPublicExtensionRequestMailRoute,
   ApiPublicFindJobsRoute: ApiPublicFindJobsRoute,

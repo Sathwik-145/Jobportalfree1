@@ -14,3 +14,16 @@ export const ADMIN_EVENTS = {
 } as const;
 export type AdminEvent = keyof typeof ADMIN_EVENTS;
 export const adminEventEnabled = (prefs: Record<string, boolean>, event: AdminEvent) => prefs.all !== false && prefs[event] !== false;
+/** In-app alert feed: every alert is listed in the admin Notifications tab, whether or not its mail switch is on. */
+export const FEED_PREFIX = 'admin_feed:';
+export async function recordFeed(db: any, o: { event: AdminEvent; who: string; email?: string; details?: string; dedupe: string }) {
+  try {
+    const ev = ADMIN_EVENTS[o.event];
+    const at = new Date().toISOString();
+    await db.from('codexam_settings').insert({
+      key: `${FEED_PREFIX}${o.event}:${o.dedupe}`.slice(0, 240),
+      value: { event: o.event, title: ev.title, where: ev.where, who: o.who || 'Someone', email: o.email || '', details: o.details || '', at },
+      updated_at: at,
+    });
+  } catch { /* the feed is a bonus; never block the alert */ }
+}

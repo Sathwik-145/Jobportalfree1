@@ -3,7 +3,7 @@
 // and lets the admin reset, exempt or switch limits off. State lives in codexam_settings (no extra database setup).
 import { getSetting, putSetting, sendGenericMails } from "@/lib/credential-mailer.server";
 import { SYSTEM_TEMPLATES_KEY, resolveTemplate } from "@/lib/system-mail-templates";
-import { ADMIN_EVENTS, adminEventEnabled } from "@/lib/admin-events";
+import { ADMIN_EVENTS, adminEventEnabled, recordFeed } from "@/lib/admin-events";
 import { DEFAULT_RATE_CONFIG, entryId, evaluateAttempt, formatWait, normalizeRateConfig, pruneEntries, type RateAction, type RateEntry } from "@/lib/rate-limit";
 
 export const RATE_CONFIG_KEY = "rate_limit_config";
@@ -29,6 +29,7 @@ async function loadState(db: any): Promise<Record<string, RateEntry>> {
 export async function alertAdmin(db: any, request: Request, o: { who: string; email: string; details: string }) {
   try {
     const prefs = await getSetting<Record<string, boolean>>(db, "admin_notify", {});
+    await recordFeed(db, { event: "rate_limited", who: o.who, email: o.email, details: o.details, dedupe: `${o.email}:${Date.now()}` });
     if (!adminEventEnabled(prefs, "rate_limited")) return;
     const general = await getSetting<any>(db, "general", {});
     const mailer = await getSetting<any>(db, "mailer", {});

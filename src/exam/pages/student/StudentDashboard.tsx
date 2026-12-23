@@ -11,6 +11,9 @@ import { Terminal, Play, CheckCircle2, Clock, Send, AlertTriangle, FileCode2, Ma
 import { Exam } from '@/exam/types';
 import { toast } from 'sonner';
 import { upsertMCQSubmission, upsertWritingSubmission, upsertFIBSubmission } from '@/exam/lib/supabase-helpers';
+import { readJson, mergeAnswers } from '@/exam/lib/answerStore';
+import { gradeCodingDrafts, clearDrafts } from '@/exam/lib/gradeDrafts';
+import { collectProgress, startHeartbeat, sendProgress } from '@/exam/lib/examProgress';
 import ThemeToggle from '@/exam/components/ThemeToggle';
 import FeedbackForm from '@/exam/components/FeedbackForm';
 import ReevaluationDialog from '@/exam/components/ReevaluationDialog';
@@ -272,6 +275,12 @@ export default function StudentDashboard() {
     } catch {}
   }, [mcqStorageKey]);
 
+  // Live progress for the admin and a server-side safety copy of the answers so far.
+  useEffect(() => {
+    if (!student || !currentExam || !isInProgress || submitCountdown !== null) return;
+    return startHeartbeat(() => collectProgress(student.id, currentExam, { section: selectedSection || 'home', tabSwitches: student.tabSwitchCount }));
+  }, [student?.id, currentExam?.id, isInProgress, selectedSection, student?.tabSwitchCount, submitCountdown]);
+
   const setMcqAnswer = (mcqId: string, idx: number) => {
     setMcqAnswers(prev => {
       const next = { ...prev, [mcqId]: idx };
@@ -325,8 +334,10 @@ export default function StudentDashboard() {
   const saveMCQSubmissions = async () => {
     if (!student || !currentExam) return;
     const now = new Date().toISOString();
+    // The browser copy is the source of truth: the on-screen list can still be empty when the final save runs straight after the coding page.
+    const answers = mergeAnswers(readJson<Record<string, number>>(mcqStorageKey, {}), mcqAnswers);
     await Promise.all(assignedMCQs.map(m => {
-      const selected = mcqAnswers[m.id];
+      const selected = answers[m.id];
       const hasAnswer = typeof selected === 'number';
       const isCorrect = hasAnswer && selected === m.correctIndex;
       return upsertMCQSubmission({
@@ -341,8 +352,9 @@ export default function StudentDashboard() {
   const saveWritingSubmissions = async () => {
     if (!student || !currentExam) return;
     const now = new Date().toISOString();
+    const answers = mergeAnswers(readJson<Record<string, string>>(writingStorageKey, {}), writingAnswers);
     await Promise.all(assignedWritings.map(w => {
-      const text = writingAnswers[w.id] || '';
+      const text = answers[w.id] || '';
       const wc = countWords(text);
       const meets = wc >= w.minWords && wc <= w.maxWords;
       return upsertWritingSubmission({
@@ -357,8 +369,9 @@ export default function StudentDashboard() {
   const saveFIBSubmissions = async () => {
     if (!student || !currentExam) return;
     const now = new Date().toISOString();
+    const stored = mergeAnswers(readJson<Record<string, string[]>>(fibStorageKey, {}), fibAnswers);
     await Promise.all(assignedFibs.map(f => {
-      const answers = fibAnswers[f.id] || [];
+      const answers = stored[f.id] || [];
       const allCorrect = fibIsCorrect(f, answers);
       return upsertFIBSubmission({
         studentId: student.id, examId: currentExam.id, fibId: f.id,
@@ -374,6 +387,13 @@ export default function StudentDashboard() {
     stopAll();
     try { await Promise.all([saveMCQSubmissions(), saveWritingSubmissions(), saveFIBSubmissions()]); }
     catch { toast.error('Your submission could not be saved. Please try again before leaving.'); return; }
+    // Code the student wrote but never pressed "Submit Solution" on still earns its marks.
+    try {
+      const graded = await gradeCodingDrafts(student.id, assignedQuestions, student.submissions || []);
+      if (graded.length) setStudents(prev => prev.map(s => s.id !== student.id ? s : { ...s, submissions: [...(s.submissions || []).filter(x => !graded.some(g => g.questionId === x.questionId)), ...graded] }));
+      clearDrafts(student.id, assignedQuestions.map(q => q.id));
+    } catch { /* the saved drafts stay in the browser and are sent with the progress copy below */ }
+    void sendProgress({ ...collectProgress(student.id, currentExam, { section: 'done', tabSwitches: student.tabSwitchCount, finished: true }) }, true);
     notifyAdmin('test_submitted', { studentId: student.id, examId: currentExam.id });
     localStorage.removeItem(`codexam_timer_${student.id}`);
     localStorage.removeItem(`codexam_in_progress_${student.id}`);
