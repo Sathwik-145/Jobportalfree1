@@ -101,16 +101,32 @@ const ManageUsers = () => {
     setSaving(false);
   };
 
+  // Removes the login itself (not just the profile) so the same email can register again.
+  const removeLogin = async (arg: { _user_id?: string | null; _email?: string | null }) => {
+    const { data, error } = await (supabase as any).rpc("admin_delete_user", { _user_id: arg._user_id ?? null, _email: arg._email ?? null });
+    if (error) throw new Error(/admin_delete_user/.test(error.message) && /not exist|find|schema cache/i.test(error.message) ? "Run database/upgrade-delete-user.sql in Supabase once, then try again." : error.message);
+    return Number(data) || 0;
+  };
   const handleDelete = async () => {
     if (!deleteUser) return;
-    const { error } = await supabase.from("profiles").delete().eq("user_id", deleteUser.user_id);
-    if (error) {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: "Deleted", description: "User profile has been removed." });
+    try {
+      await removeLogin({ _user_id: deleteUser.user_id, _email: deleteUser.email });
+      toast({ title: "Deleted", description: "The account is fully removed. This email can register again." });
       setUsers((prev) => prev.filter((u) => u.user_id !== deleteUser.user_id));
+    } catch (e: any) {
+      toast({ title: "Could not delete", description: e?.message || "Error", variant: "destructive" });
     }
     setDeleteUser(null);
+  };
+  const [freeEmail, setFreeEmail] = useState("");
+  const freeUp = async () => {
+    const em = freeEmail.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { toast({ title: "Enter a valid email", variant: "destructive" }); return; }
+    try {
+      const n = await removeLogin({ _email: em });
+      toast({ title: n ? "Email freed" : "Nothing to remove", description: n ? `${em} can register again.` : "No leftover login was found for that email." });
+      setFreeEmail(""); fetchUsers();
+    } catch (e: any) { toast({ title: "Could not free the email", description: e?.message || "Error", variant: "destructive" }); }
   };
 
   const openMessage = (u: UserRow) => {
@@ -155,6 +171,11 @@ const ManageUsers = () => {
         }}>
           <Download className="w-4 h-4" /> Export Excel
         </Button>
+      </div>
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm">
+        <span className="font-medium">Email says “already registered”?</span>
+        <Input placeholder="that email address" className="h-9 max-w-xs flex-1" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} />
+        <Button size="sm" variant="outline" className="h-9" onClick={freeUp}>Free this email</Button>
       </div>
       {pendingCount > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
