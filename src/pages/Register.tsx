@@ -56,11 +56,14 @@ const Register = () => {
       toast({ title: limited ? "Rate limit exceeded" : "Registration failed", description: limited || error.message, variant: "destructive" });
     } else if (data.user) {
       notifyAdmin('user_registered');
-      const { data: prof } = await supabase.from("profiles").select("email_verified").eq("user_id", data.user.id).maybeSingle();
-      if (prof && prof.email_verified === false) {
+      const existingLogin = !created && Array.isArray(data.user.identities) && data.user.identities.length === 0;
+      // No session after sign-up means the account still has to be verified. The profile cannot be read without a session,
+      // so do not depend on it: ask the server to send our own verification link right away.
+      const needsVerify = !existingLogin && (!data.session || (await supabase.from("profiles").select("email_verified").eq("user_id", data.user.id).maybeSingle()).data?.email_verified === false);
+      if (needsVerify) {
         const sent = await fetch("/api/public/send-verification", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: form.email }) }).catch(() => null);
         const sendFailed = !sent || (!sent.ok && sent.status !== 429);
-        await supabase.auth.signOut();
+        if (data.session) await supabase.auth.signOut();
         setPending({ email: form.email, password: form.password, sendFailed });
         setLoading(false);
         return;
