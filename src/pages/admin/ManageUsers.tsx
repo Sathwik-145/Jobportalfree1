@@ -24,6 +24,73 @@ interface UserRow {
   email_verified?: boolean | null;
 }
 
+
+const STATUS_LABEL: Record<string, [string, string]> = {
+  sent: ["Handed to mail provider", "text-primary"],
+  failed: ["Failed", "text-destructive"],
+  no_link: ["Not sent (no link)", "text-warning"],
+  not_configured: ["Not sent (no mail key)", "text-destructive"],
+  db_error: ["Database error", "text-destructive"],
+};
+
+/** What happened to each verification email, plus a button to send a test mail to yourself. */
+function VerifyMailStatus() {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<any[]>([]);
+  const [info, setInfo] = useState<{ brevoKey?: boolean; sender?: string }>({});
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const load = async () => {
+    try {
+      const r = await fetch("/api/public/verify-log", { method: "POST", headers: await mailRequestHeaders(), body: "{}" });
+      const j = await r.json(); if (r.ok) { setRows(j.rows || []); setInfo({ brevoKey: j.brevoKey, sender: j.sender }); }
+    } catch { /* ignore */ }
+  };
+  useEffect(() => { if (!open) return; load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [open]);
+  const test = async () => {
+    setBusy(true); setMsg("");
+    try {
+      const r = await fetch("/api/public/verify-log", { method: "POST", headers: await mailRequestHeaders(), body: JSON.stringify({ test: to }) });
+      const j = await r.json();
+      setMsg(j.ok ? "Test email accepted by the mail provider. Check that inbox (and spam)." : `Not sent: ${j.error || "unknown error"}`);
+      load();
+    } catch { setMsg("Network problem"); }
+    setBusy(false);
+  };
+  return (
+    <div className="mb-4 rounded-xl border bg-card p-3 text-sm">
+      <button className="flex w-full items-center gap-2 text-left font-medium" onClick={() => setOpen(!open)}>
+        Verification emails: delivery status <span className="ml-auto text-xs text-muted-foreground">{open ? "Hide" : "Show"}</span>
+      </button>
+      {open && (
+        <div className="mt-3 space-y-3">
+          <p className="text-xs text-muted-foreground">
+            Mail key: <b className={info.brevoKey ? "text-primary" : "text-destructive"}>{info.brevoKey ? "set" : "NOT set"}</b>
+            {info.sender ? <> · Sender: <b>{info.sender}</b></> : <> · Sender: from Portal settings</>}. “Handed to mail provider” means Brevo accepted it; it cannot tell us if the inbox opened it.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Input placeholder="send a test email to…" className="h-9 max-w-xs flex-1" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Button size="sm" variant="outline" className="h-9" disabled={busy || !to} onClick={test}>{busy ? "Sending…" : "Send test email"}</Button>
+          </div>
+          {msg && <p className="text-xs">{msg}</p>}
+          <div className="max-h-72 space-y-2 overflow-auto">
+            {rows.length === 0 ? <p className="text-xs text-muted-foreground">No verification emails yet.</p> : rows.map((r, i) => {
+              const [label, cls] = STATUS_LABEL[r.status] || [r.status, ""];
+              return (
+                <div key={i} className="rounded-lg border p-2">
+                  <div className="flex flex-wrap items-center gap-2"><span className="break-all font-medium">{r.email}</span><span className={`text-xs font-bold ${cls}`}>{label}</span><span className="ml-auto text-[11px] text-muted-foreground">{new Date(r.at).toLocaleString()}</span></div>
+                  <p className="mt-1 break-words text-xs text-muted-foreground">{r.detail}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const ManageUsers = () => {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [search, setSearch] = useState("");
@@ -172,6 +239,7 @@ const ManageUsers = () => {
           <Download className="w-4 h-4" /> Export Excel
         </Button>
       </div>
+      <VerifyMailStatus />
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm">
         <span className="font-medium">Email says “already registered”?</span>
         <Input placeholder="that email address" className="h-9 max-w-xs flex-1" value={freeEmail} onChange={(e) => setFreeEmail(e.target.value)} />

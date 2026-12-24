@@ -5,6 +5,7 @@ import { SYSTEM_TEMPLATES_KEY, resolveTemplate } from "@/lib/system-mail-templat
 import { checkRate } from "@/lib/rate-limit.server";
 import { rateLimitMessage } from "@/lib/rate-limit";
 import { recordFeed } from "@/lib/admin-events";
+import { logVerify } from "@/lib/verify-log.server";
 
 // Sends the "verify your email" link for a brand-new sign-up.
 // The token is only returned by the database when the server's private key matches.
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/api/public/send-verification")({
           // Tell the admin (in the Notifications list) why mail is not going out; the visitor only gets a generic code.
           const { serverDb: sdb } = await import("@/lib/credential-mailer.server");
           await recordFeed(sdb(), { event: "verify_mail_failed", who: email, email, details: "BREVO_API_KEY is not set in Cloudflare, so no emails can be sent. Approve this person in Admin > Users.", dedupe: `${email}:${Date.now()}` });
+          await logVerify(sdb(), { email, status: "not_configured", detail: "BREVO_API_KEY is not set in Cloudflare (Settings > Variables and Secrets), so nothing can be sent." });
           return Response.json({ error: "mail_failed", message: "BREVO_API_KEY is not set on the server" }, { status: 500 });
         }
 
@@ -36,9 +38,15 @@ export const Route = createFileRoute("/api/public/send-verification")({
         if (rpcError) {
           console.error("pending_verify_token failed:", rpcError.message);
           await recordFeed(db, { event: "verify_mail_failed", who: email, email, details: `Database error: ${rpcError.message}. Run the latest database scripts in Supabase.`, dedupe: `${email}:${Date.now()}` });
+          await logVerify(db, { email, status: "db_error", detail: rpcError.message });
           return Response.json({ error: isAdmin ? `Database error: ${rpcError.message}` : "mail_failed" }, { status: 500 });
         }
         if (!token) {
+          const { hasServerKey } = await import("@/lib/credential-mailer.server");
+          const why = hasServerKey()
+            ? "The database gave no link: the account is already verified, is older than 1 day, or does not exist."
+            : "The database gave no link: the account is already verified, older than 1 day, or does not exist. The server is also not linked (no SUPABASE_SERVICE_ROLE_KEY): add that key in Cloudflare, or add CRON_SECRET and link the server in Portal settings, then redeploy.";
+          await logVerify(db, { email, status: "no_link", detail: why });
           if (!isAdmin) return Response.json({ ok: true }); // don't reveal anything to the public
           return Response.json({ error: "No link was sent. This account is already verified or was created more than 1 day ago." }, { status: 409 });
         }
@@ -47,6 +55,7 @@ export const Route = createFileRoute("/api/public/send-verification")({
         const link = `${origin}/verify-email?token=${token}`;
         const tpl = resolveTemplate(await getSetting<any>(db, SYSTEM_TEMPLATES_KEY, {}), "verify_email");
         const r = await sendGenericMails({ db, recipients: [{ email }], subject: tpl.subject, body: tpl.body, vars: { link }, source: "verify-email" });
+        await logVerify(db, { email, status: r.sent ? "sent" : "failed", detail: r.sent ? "Handed to Brevo (the mail provider accepted it). If it is not in the inbox, check spam and the sender in Brevo." : (r.failed[0]?.error || "Brevo did not accept the email") });
         if (!r.sent) {
           const reason = r.failed[0]?.error || "Brevo did not accept the email";
           console.error("Verify email failed:", reason);
