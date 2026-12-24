@@ -34,7 +34,22 @@ export const Route = createFileRoute("/api/public/send-verification")({
           const limit = await checkRate(db, request, "verify_email", email).catch(() => ({ ok: true as const }));
           if (!limit.ok) return Response.json({ error: "rate_limited", retryAfterSec: limit.retryAfterSec, message: rateLimitMessage(limit.retryAfterSec) }, { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } });
         }
-        const { data: token, error: rpcError } = await db.rpc("pending_verify_token", { _email: email });
+        let { data: token, error: rpcError } = await db.rpc("pending_verify_token", { _email: email });
+        if (!token) {
+          // Fallback: read (or create) the link straight from the profile, so old accounts and a missing database function still work.
+          try {
+            const { data: prof } = await db.from("profiles").select("user_id, verify_token, email_verified").ilike("email", email).maybeSingle();
+            if (prof && prof.email_verified === false) {
+              token = prof.verify_token;
+              if (!token) {
+                const fresh = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+                const { error: upErr } = await db.from("profiles").update({ verify_token: fresh }).eq("user_id", prof.user_id);
+                if (!upErr) token = fresh;
+              }
+              if (token) rpcError = null;
+            }
+          } catch { /* keep the original result */ }
+        }
         if (rpcError) {
           console.error("pending_verify_token failed:", rpcError.message);
           await recordFeed(db, { event: "verify_mail_failed", who: email, email, details: `Database error: ${rpcError.message}. Run the latest database scripts in Supabase.`, dedupe: `${email}:${Date.now()}` });
@@ -46,7 +61,12 @@ export const Route = createFileRoute("/api/public/send-verification")({
           const why = hasServerKey()
             ? "The database gave no link: the account is already verified, is older than 1 day, or does not exist."
             : "The database gave no link: the account is already verified, older than 1 day, or does not exist. The server is also not linked (no SUPABASE_SERVICE_ROLE_KEY): add that key in Cloudflare, or add CRON_SECRET and link the server in Portal settings, then redeploy.";
-          await logVerify(db, { email, status: "no_link", detail: why });
+          let facts = "";
+          try {
+            const { data: pr, error: pe } = await db.from("profiles").select("email_verified, created_at").ilike("email", email).maybeSingle();
+            facts = pe ? ` Profile lookup failed: ${pe.message}.` : pr ? ` Profile found: verified=${pr.email_verified}, created ${pr.created_at}.` : " No profile row exists for this email (the sign-up may not have been saved, or the server cannot read profiles).";
+          } catch { /* diagnostics only */ }
+          await logVerify(db, { email, status: "no_link", detail: why + facts });
           if (!isAdmin) return Response.json({ ok: true }); // don't reveal anything to the public
           return Response.json({ error: "No link was sent. This account is already verified or was created more than 1 day ago." }, { status: 409 });
         }
